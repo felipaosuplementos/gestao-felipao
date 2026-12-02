@@ -188,12 +188,17 @@ function ultimosValores(vendas) {
   return mapa;
 }
 
-// Sugestão para preencher: a última venda do produto; se nunca vendeu, o que estiver no cadastro.
+// Custo atual do produto no cadastro (o que vem da nota do fornecedor), em centavos.
+const custoDoCadastro = (p) => (p.custo == null ? null : paraCentavos(p.custo));
+
+// Sugestão para preencher: o preço da última venda do produto (se nunca vendeu, o do cadastro).
+// O custo é sempre o do cadastro; só usa o da última venda se o cadastro não tiver custo.
 function sugestaoPara(p) {
   const ultima = venda.ultimos.get(p.id);
-  if (ultima) return { ...ultima, origem: 'Última venda' };
-  if (p.preco == null && p.custo == null) return null;
-  return { precoUnit: p.preco == null ? null : paraCentavos(p.preco), custoUnit: p.custo == null ? null : paraCentavos(p.custo), origem: 'Cadastro' };
+  const custoUnit = custoDoCadastro(p) ?? ultima?.custoUnit ?? null;
+  if (ultima) return { ...ultima, custoUnit, origem: 'Última venda' };
+  if (p.preco == null && custoUnit == null) return null;
+  return { precoUnit: p.preco == null ? null : paraCentavos(p.preco), custoUnit, origem: 'Cadastro' };
 }
 
 // Preço de referência na busca: o da última venda (ou o do cadastro), para responder rápido no WhatsApp.
@@ -241,8 +246,8 @@ function adicionarProduto(id) {
   else {
     venda.carrinho.push({
       produtoId: p.id, codigo: p.codigo, nome: p.nome, variacao: p.variacao || '', detalhe: detalheProduto(p),
-      // Custo e preço são digitados em cada venda; nada fica fixo no produto.
-      quantidade: 1, precoUnit: null, custoUnit: null, estoque: p.quantidade, sugestao: sugestaoPara(p),
+      // O custo já vem preenchido com o do cadastro; o preço é digitado (ou usa a última venda).
+      quantidade: 1, precoUnit: null, custoUnit: custoDoCadastro(p), estoque: p.quantidade, sugestao: sugestaoPara(p),
     });
   }
   $('#venda-busca').value = '';
@@ -297,11 +302,12 @@ function renderCarrinho() {
     </li>`).join('');
 }
 
-// Botão grande para repetir os valores da última venda do produto (só enquanto os campos estão vazios).
+// Botão grande para repetir o preço da última venda do produto (só enquanto o preço está vazio).
 function botaoSugestao(i) {
   const s = i.sugestao;
-  if (!s || s.precoUnit == null || i.precoUnit != null || i.custoUnit != null) return '';
-  const custo = s.custoUnit != null ? ` · custo ${moedaCentavos(s.custoUnit)}` : '';
+  if (!s || s.precoUnit == null || i.precoUnit != null) return '';
+  const custoMostrado = i.custoUnit ?? s.custoUnit;
+  const custo = custoMostrado != null ? ` · custo ${moedaCentavos(custoMostrado)}` : '';
   return `<button type="button" class="btn btn-sugestao" data-usar="${i.produtoId}">
     ↺ Usar ${s.origem === 'Cadastro' ? 'o preço do cadastro' : 'a última venda'}: <strong>${moedaCentavos(s.precoUnit)}</strong>${custo}</button>`;
 }
@@ -354,7 +360,10 @@ function atualizarVenda() {
     ? `O cliente paga ${moedaCentavos(r.frete)} de frete junto com a venda.`
     : `Você paga ${moedaCentavos(r.frete)} de frete: sai do lucro, o cliente não paga.`;
   $('#venda-total').textContent = moedaCentavos(r.total);
-  $('#venda-lucro').textContent = r.lucro == null ? (temItens && !venda.carrinho.some((i) => !i.precoUnit) ? 'Sem custo: o lucro não é calculado' : '')
+  // Enquanto falta o preço de algum produto, o lucro ainda não faz sentido (o custo já vem preenchido).
+  const faltaPreco = venda.carrinho.some((i) => !i.precoUnit);
+  $('#venda-lucro').textContent = !temItens || faltaPreco ? ''
+    : r.lucro == null ? 'Sem custo: o lucro não é calculado'
     : `Lucro estimado: ${moedaCentavos(r.lucro)}${r.itensSemCusto ? ` (${r.itensSemCusto} sem custo)` : ''}`;
   $('#venda-lucro').classList.toggle('negativo', r.lucro != null && r.lucro < 0);
 
@@ -376,7 +385,6 @@ function atualizarVenda() {
       : '';
   }
   // Sem preço em algum produto o botão fica apagado e diz o que falta (em vez de "Finalizar R$ 0,00").
-  const faltaPreco = venda.carrinho.some((i) => !i.precoUnit);
   $('#venda-finalizar').disabled = !temItens || faltaPreco;
   $('#venda-finalizar').textContent = !temItens ? 'Finalizar venda' : faltaPreco ? 'Coloque o preço'
     : venda.editando ? `Salvar ${moedaCentavos(r.total)}` : `Finalizar ${moedaCentavos(r.total)}`;
@@ -407,7 +415,8 @@ $('#venda-carrinho').addEventListener('click', (e) => {
   const usar = e.target.closest('[data-usar]');
   if (usar) {
     const item = venda.carrinho.find((i) => i.produtoId === usar.dataset.usar);
-    item.custoUnit = item.sugestao.custoUnit;
+    // Mantém o custo que já está no campo (o do cadastro ou o que você digitou).
+    item.custoUnit = item.custoUnit ?? item.sugestao.custoUnit;
     item.precoUnit = item.sugestao.precoUnit;
     renderCarrinho();
     atualizarVenda();
