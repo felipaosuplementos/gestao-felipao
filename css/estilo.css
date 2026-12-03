@@ -471,6 +471,10 @@ dialog.folha-alta { max-height: 100vh; height: 100%; border-radius: 0; }
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
   border: 1px solid var(--borda); border-radius: 12px; background: var(--branco); padding: 8px;
 }
+.sugestoes-cliente { list-style: none; margin: -4px 0 10px; padding: 0; border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; background: #fff; }
+.sugestoes-cliente button { display: block; width: 100%; min-height: 46px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--borda); background: none; text-align: left; font-size: 16px; }
+.sugestoes-cliente li:last-child button { border-bottom: 0; }
+.sugestoes-cliente button:active { background: var(--azul-claro); }
 .resultado:active { background: var(--azul-claro); }
 .resultado .miniatura { width: 44px; height: 44px; font-size: 18px; }
 .resultado-preco { text-align: right; font-weight: 700; color: var(--azul-escuro); white-space: nowrap; }

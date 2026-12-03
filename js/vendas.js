@@ -132,6 +132,7 @@ async function abrirNovaVenda(produtoId = null, existente = null) {
   venda.editando = existente;
   const form = $('#form-venda');
   form.reset();
+  esconderSugestoes();
   form.vencimento.value = somarMeses(hojeISO(), 1);
   $('#venda-formas').innerHTML = FORMAS_PAGAMENTO.map((f) => `<button type="button" class="chip" data-forma="${f.id}">${f.nome}</button>`).join('');
   $('#venda-resultados').innerHTML = '';
@@ -147,7 +148,6 @@ async function abrirNovaVenda(produtoId = null, existente = null) {
   venda.produtos = dados.produtos;
   venda.clientes = dados.clientes;
   venda.ultimos = dados.ultimos;
-  $('#venda-lista-clientes').innerHTML = venda.clientes.map((c) => `<option value="${esc(c.cliente.nome)}">`).join('');
   if (existente) await preencherVenda(existente);
   renderCarrinho();
   if (produtoId) adicionarProduto(produtoId);
@@ -458,6 +458,46 @@ $('#venda-formas').addEventListener('click', (e) => {
   if (venda.forma === 'fiado' && !form.cliente.value) form.cliente.focus();
   if (venda.forma === 'dinheiro') $('#form-venda').recebido.focus();
 });
+// ---------- Sugestão de cliente (só depois de digitar, no máximo 5) ----------
+// Antes era uma lista com todos os clientes, que deixava a Nova venda lenta no iPhone.
+const MAX_SUGESTOES = 5;
+
+function sugerirClientes(campo) {
+  const ul = $(`.sugestoes-cliente[data-para="${campo.name}"]`);
+  const termo = chaveNome(campo.value);
+  if (termo.length < 2 || !venda.pronto) { ul.hidden = true; return; }
+  const achados = [];
+  for (const c of venda.clientes) {
+    const nome = chaveNome(c.cliente.nome);
+    if (nome === termo) { ul.hidden = true; return; } // já escreveu o nome certo
+    if (nome.startsWith(termo) || nome.split(' ').some((p) => p.startsWith(termo))) achados.push(c.cliente.nome);
+  }
+  achados.sort((x, y) => x.localeCompare(y, 'pt-BR')).splice(MAX_SUGESTOES);
+  ul.innerHTML = achados.map((n) => `<li><button type="button" data-nome="${esc(n)}">${esc(n)}</button></li>`).join('');
+  ul.hidden = !achados.length;
+}
+
+const esconderSugestoes = () => document.querySelectorAll('.sugestoes-cliente').forEach((ul) => { ul.hidden = true; });
+
+$('#form-venda').addEventListener('input', (e) => {
+  if (e.target.name === 'nome' || e.target.name === 'cliente') sugerirClientes(e.target);
+});
+$('#form-venda').addEventListener('focusout', (e) => {
+  if (e.target.name === 'nome' || e.target.name === 'cliente') setTimeout(esconderSugestoes, 200);
+});
+document.querySelectorAll('.sugestoes-cliente').forEach((ul) => {
+  // pointerdown: escolhe antes do campo perder o foco.
+  ul.addEventListener('pointerdown', (e) => e.preventDefault());
+  ul.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nome]');
+    if (!b) return;
+    const campo = $('#form-venda')[ul.dataset.para];
+    campo.value = b.dataset.nome;
+    ul.hidden = true;
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+});
+
 $('#form-venda').addEventListener('input', (e) => { if (!e.target.closest('#venda-carrinho, #venda-busca')) atualizarVenda(); });
 $('#form-venda').addEventListener('change', (e) => { if (!e.target.closest('#venda-carrinho')) atualizarVenda(); });
 

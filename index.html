@@ -573,7 +573,8 @@
         <h2 id="venda-titulo">Nova venda</h2>
         <button type="button" class="btn-icone btn-fechar" data-fechar aria-label="Fechar">✕</button>
       </div>
-      <label>Nome (cliente ou venda)<input name="nome" list="venda-lista-clientes" placeholder="Ex.: Maria ou Pedido do Instagram" autocomplete="off"></label>
+      <label>Nome (cliente ou venda)<input name="nome" placeholder="Ex.: Maria ou Pedido do Instagram" autocomplete="off"></label>
+      <ul class="sugestoes-cliente" data-para="nome" hidden></ul>
       <input id="venda-busca" type="search" placeholder="🔍 Buscar produto para adicionar…" autocomplete="off" aria-label="Buscar produto para adicionar">
       <ul id="venda-resultados" class="resultados"></ul>
       <ul id="venda-carrinho" class="carrinho"></ul>
@@ -602,8 +603,8 @@
           <p id="venda-troco" class="lucro"></p>
         </div>
         <div id="venda-fiado" hidden>
-          <label>Cliente<input name="cliente" list="venda-lista-clientes" placeholder="Nome do cliente" autocomplete="off"></label>
-          <datalist id="venda-lista-clientes"></datalist>
+          <label>Cliente<input name="cliente" placeholder="Nome do cliente" autocomplete="off"></label>
+          <ul class="sugestoes-cliente" data-para="cliente" hidden></ul>
           <p id="venda-cliente-info" class="descricao"></p>
           <div class="duas">
             <label>Parcelas<select name="parcelasFiado">
