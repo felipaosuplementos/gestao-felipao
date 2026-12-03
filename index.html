@@ -513,6 +513,22 @@
   </dialog>
 
   <!-- Texto da mensagem de cobrança -->
+  <!-- Extrato da conta para mandar ao cliente -->
+  <dialog id="dlg-extrato" class="folha folha-baixa">
+    <form id="form-extrato" method="dialog">
+      <div class="folha-topo">
+        <h2>📄 Extrato da conta</h2>
+        <button type="button" class="btn-icone btn-fechar" data-fechar aria-label="Fechar">✕</button>
+      </div>
+      <p class="descricao">Confira a mensagem. Se quiser, dá para mudar o texto antes de enviar.</p>
+      <textarea id="extrato-texto" rows="14" class="extrato-texto"></textarea>
+      <div class="folha-acoes">
+        <button type="button" id="extrato-copiar" class="btn">📋 Copiar</button>
+        <button type="submit" class="btn btn-primario">💬 Enviar no WhatsApp</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-texto-cobranca" class="folha folha-baixa">
     <form id="form-texto-cobranca" method="dialog">
       <div class="folha-topo">

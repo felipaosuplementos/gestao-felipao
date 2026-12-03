@@ -488,6 +488,7 @@ dialog.folha-alta { max-height: 100vh; height: 100%; border-radius: 0; }
 .carrinho-total { white-space: nowrap; font-size: 16px; }
 .rotulo-campo { font-size: 14px; color: var(--texto-suave); margin: 4px 0 6px; }
 .chips-grandes .chip { padding: 10px 14px; font-size: 15px; }
+.extrato-texto { font-size: 15px; line-height: 1.45; min-height: 300px; }
 .folha-acoes-venda { grid-template-columns: 1fr 1.2fr; align-items: center; border-top: 1px solid var(--borda); }
 .venda-total small { display: block; font-size: 12px; color: var(--texto-suave); }
 .venda-total strong { font-size: 24px; color: var(--azul-escuro); }

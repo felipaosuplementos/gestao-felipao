@@ -8,6 +8,7 @@ import { situacaoCliente, dividirParcelas, somarMeses, linkWhatsApp } from './fi
 import {
   TEXTO_PADRAO, textoCobranca, valorCobrar, mensagemCobranca, linkCobranca, dataAtalho, comCobrancaFeita, resumoCobrancas,
 } from './lembrete.js';
+import { textoExtrato } from './extrato.js';
 
 const DIAS_ATRASO = 30;
 const DIAS_AVISO_BACKUP = 7;
@@ -300,6 +301,7 @@ function abrirCliente(id) {
     <div class="acoes-produto">
       ${cobrar ? `<a class="btn" href="${cobrar}" target="_blank" rel="noopener">💬 Cobrar no WhatsApp</a>`
     : zap ? `<a class="btn" href="${zap}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+      ${s.saldo > 0 ? '<button class="btn" data-acao="extrato">📄 Enviar extrato da conta</button>' : ''}
       ${s.saldo > 0 ? `<button class="btn" data-acao="lembrete">${c.lembrete ? '🗓️ Mudar dia da cobrança' : '⏰ Marcar cobrança'}</button>` : ''}
       <button class="btn" data-acao="editar">✏️ Editar</button>
     </div>
@@ -350,6 +352,7 @@ $('#cliente-conteudo').addEventListener('click', async (e) => {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'editar') abrirFormCliente(item.cliente);
   if (acao === 'lembrete') abrirLembrete(item);
+  if (acao === 'extrato') abrirExtrato(item);
   if (acao === 'lembrete-feito') abrirCobrei(item);
   if (acao === 'arquivar') {
     if (item.situacao.saldo > 0) { avisar('Só dá para arquivar quem não deve nada.'); return; }
@@ -365,6 +368,30 @@ $('#cliente-conteudo').addEventListener('click', async (e) => {
     $('#dlg-cliente').close();
     avisar('Cliente restaurado');
     await carregar();
+  }
+});
+
+// ---------- Extrato da conta (para mandar ao cliente) ----------
+
+let extratoCliente = null;
+
+function abrirExtrato(item) {
+  extratoCliente = item.cliente;
+  $('#extrato-texto').value = textoExtrato(item.cliente, item.lancamentos, hojeISO());
+  $('#dlg-extrato').showModal();
+}
+
+$('#form-extrato').addEventListener('submit', () => {
+  window.open(linkCobranca(extratoCliente, $('#extrato-texto').value), '_blank', 'noopener');
+});
+
+$('#extrato-copiar').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#extrato-texto').value);
+    avisar('Extrato copiado');
+  } catch {
+    $('#extrato-texto').select();
+    avisar('Não consegui copiar sozinho: toque e segure no texto para copiar');
   }
 });
 
