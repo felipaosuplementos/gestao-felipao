@@ -483,7 +483,10 @@ $('#form-venda').addEventListener('input', (e) => {
   if (e.target.name === 'nome' || e.target.name === 'cliente') sugerirClientes(e.target);
 });
 $('#form-venda').addEventListener('focusout', (e) => {
-  if (e.target.name === 'nome' || e.target.name === 'cliente') setTimeout(esconderSugestoes, 200);
+  const campo = e.target;
+  if (campo.name !== 'nome' && campo.name !== 'cliente') return;
+  // Esconde só se o campo não voltou a ter o foco nesse meio-tempo.
+  setTimeout(() => { if (document.activeElement !== campo) $(`.sugestoes-cliente[data-para="${campo.name}"]`).hidden = true; }, 200);
 });
 document.querySelectorAll('.sugestoes-cliente').forEach((ul) => {
   // pointerdown: escolhe antes do campo perder o foco.
