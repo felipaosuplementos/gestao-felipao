@@ -138,7 +138,7 @@ function render() {
       <span class="pc-cabeca"><span class="pc-titulo">Vendido hoje</span><span class="pc-seta" aria-hidden="true">›</span></span>
       <span class="pc-heroi">${moedaCentavos(d.hoje.total)}</span>
       <span class="pc-pilulas">
-        <span class="pc-pilula">Lucro ${textoLucro(d.hoje, moedaCentavos)}</span>
+        <span class="pc-pilula pc-pilula-lucro">Lucro ${textoLucro(d.hoje, moedaCentavos)}</span>
         <span class="pc-pilula">${d.hoje.quantidade} ${d.hoje.quantidade === 1 ? 'venda' : 'vendas'}</span>
       </span>
     </button>
@@ -237,7 +237,7 @@ function desenharBarras(caixa, pontos, { marcarCada = 1, altura = 170, aoEscolhe
 
   const linhas = [0, max / 2, max].map((v) => `
     <line x1="${esq}" x2="${largura - dir}" y1="${y(v)}" y2="${y(v)}" class="grade"/>
-    <text x="${esq - 6}" y="${y(v) + 4}" class="eixo" text-anchor="end">${compacto(v)}</text>`).join('');
+    <text x="${esq - 6}" y="${y(v) + 4}" class="eixo eixo-valor" text-anchor="end">${compacto(v)}</text>`).join('');
 
   const marcas = pontos.map((p, i) => {
     const cx = esq + faixa * i + faixa / 2;

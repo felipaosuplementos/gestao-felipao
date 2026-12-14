@@ -46,6 +46,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topo h1 { margin: 0; font-size: 24px; }
 .topo .btn-icone { color: var(--branco); font-size: 26px; }
 
+/* Olhinho: esconde os valores do Painel e os totais do dia em Vendas (abre sempre escondido). */
+.topo-botoes { display: flex; align-items: center; gap: 2px; }
+.btn-olho { display: inline-flex; align-items: center; justify-content: center; }
+.btn-olho svg { width: 26px; height: 26px; }
+body.valores-ocultos :is(
+  #painel .pc-heroi, #painel .pc-pilula-lucro, #painel .pc-numeros strong, #painel .ranking-valor,
+  #painel .eixo-valor, #painel .valor-atual, #painel .grafico-dica,
+  #vendas-total, #vendas-lucro, #vendas-formas
+) { filter: blur(9px); user-select: none; -webkit-user-select: none; pointer-events: none; }
+
 #busca, #busca-clientes, #busca-vendas {
   width: 100%;
   margin-top: 10px;

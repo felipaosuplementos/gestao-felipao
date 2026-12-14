@@ -8,6 +8,30 @@ if (window.top !== window.self) {
 
 export const $ = (sel) => document.querySelector(sel);
 
+// ---------- Olhinho: mostrar/esconder valores ----------
+// Os valores (vendido, lucro…) começam sempre escondidos quando o sistema abre;
+// tocar no olho mostra ou esconde de novo, no Painel e em Vendas ao mesmo tempo.
+const SVG_OLHO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const SVG_OLHO_FECHADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18 18 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18.2 18.2 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg>';
+
+function desenharOlhos() {
+  const ocultos = document.body.classList.contains('valores-ocultos');
+  document.querySelectorAll('.btn-olho').forEach((b) => {
+    b.innerHTML = ocultos ? SVG_OLHO_FECHADO : SVG_OLHO;
+    b.setAttribute('aria-label', ocultos ? 'Mostrar valores' : 'Esconder valores');
+    b.setAttribute('aria-pressed', String(!ocultos));
+  });
+}
+if (document.body) {
+  document.body.classList.add('valores-ocultos');
+  desenharOlhos();
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.btn-olho')) return;
+    document.body.classList.toggle('valores-ocultos');
+    desenharOlhos();
+  });
+}
+
 // Converte uma foto em texto ("data:image/...;base64,...") de volta em arquivo, sem usar a internet.
 export function dataUrlParaBlob(texto) {
   const [cabeca, base64 = ''] = String(texto).split(',', 2);
