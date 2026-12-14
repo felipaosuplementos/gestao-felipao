@@ -46,7 +46,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topo h1 { margin: 0; font-size: 24px; }
 .topo .btn-icone { color: var(--branco); font-size: 26px; }
 
-#busca, #busca-clientes {
+#busca, #busca-clientes, #busca-vendas {
   width: 100%;
   margin-top: 10px;
   padding: 12px 14px;
@@ -447,6 +447,8 @@ form select {
 .abas-3 { grid-template-columns: 1fr 1fr 1fr; }
 .aba-destaque span { font-weight: 800; }
 .aba-destaque[aria-current="page"] { background: var(--azul-claro); }
+.busca-resumo { margin: 4px 0 10px; font-size: 15px; color: var(--texto-suave); }
+.busca-resumo strong { color: var(--texto); }
 .filtro-dia { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .filtro-dia input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 0; font-size: 16px; background: var(--branco); color: var(--texto); }
 .filtro-dia .btn-icone { color: var(--branco); font-size: 30px; }
@@ -995,7 +997,7 @@ body.rolou .fab { padding: 16px 20px; border-radius: 50%; min-width: 56px; min-h
   .topo h1 { font-size: 28px; }
   /* Abas internas e busca não precisam ocupar a tela inteira */
   .topo .segmento, .topo-extra .segmento { max-width: 560px; }
-  #busca, #busca-clientes, #filtro-categoria { max-width: 560px; }
+  #busca, #busca-clientes, #busca-vendas, #filtro-categoria { max-width: 560px; }
   body > .toast { left: calc(50% + var(--lateral) / 2); }
   .filtro-dia { max-width: 560px; }
   .nova-tarefa { max-width: 900px; }

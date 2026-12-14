@@ -161,6 +161,7 @@
         <input id="vendas-dia" type="date" aria-label="Dia">
         <button class="btn-icone" id="dia-seguinte" aria-label="Dia seguinte">›</button>
       </div>
+      <input id="busca-vendas" type="search" placeholder="🔍 Buscar venda (cliente ou produto)…" autocomplete="off" aria-label="Buscar venda por cliente ou produto">
     </header>
     <!-- Totais do dia: sobem junto com a lista -->
     <div class="topo-extra">
@@ -171,6 +172,7 @@
       </div>
     </div>
     <main>
+      <p id="vendas-busca-resumo" class="busca-resumo" hidden></p>
       <div id="vendas-formas" class="formas-resumo"></div>
       <div id="vazio-vendas" class="vazio" hidden>
         <p><strong>Nenhuma venda neste dia.</strong></p>

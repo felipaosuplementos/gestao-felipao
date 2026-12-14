@@ -10,7 +10,10 @@ import { calcularVenda, calcularTroco, FORMAS_PAGAMENTO, nomeForma, resumirVenda
 const estado = {
   dia: hojeISO(),
   vendas: [],
+  busca: '', // texto da busca de vendas (vazio = mostra o dia escolhido)
+  achadas: [], // vendas que combinam com a busca (de todos os dias)
 };
+let todasVendas = null; // todas as vendas, guardadas para a busca (relidas quando algo muda)
 
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dataHoraCurta = (iso) => `${dataCurta(hojeISO(new Date(iso)))} às ${hora(iso)}`;
@@ -46,10 +49,53 @@ async function urlFoto(p) {
 
 async function carregar() {
   estado.vendas = await db.listarVendas(estado.dia);
+  if (estado.busca) await buscarVendas();
   render();
 }
 
+// ---------- Busca de vendas (todos os dias) ----------
+
+// Dia da venda (o escolhido ao lançar); a hora só aparece se foi lançada no mesmo dia.
+const diaDaVenda = (v) => v.dia || hojeISO(new Date(v.dataHora));
+const quandoFoi = (v) => (hojeISO(new Date(v.dataHora)) === diaDaVenda(v) ? dataHoraCurta(v.dataHora) : dataCurta(diaDaVenda(v)));
+const textoDaVenda = (v) => semAcento([v.nome, v.clienteNome, `n ${v.numero}`, ...v.itens.map((i) => `${i.nome} ${i.variacao || ''}`)].join(' '));
+
+async function buscarVendas() {
+  if (!todasVendas) todasVendas = (await db.listarVendas()).map((v) => ({ v, texto: textoDaVenda(v) }));
+  const termos = semAcento(estado.busca).split(/\s+/).filter(Boolean);
+  estado.achadas = todasVendas.filter(({ texto }) => termos.every((t) => texto.includes(t))).map(({ v }) => v)
+    .sort((a, b) => diaDaVenda(b).localeCompare(diaDaVenda(a)) || b.dataHora.localeCompare(a.dataHora));
+}
+
+const itemVenda = (v, comData) => `
+    <li><button class="item ${v.cancelada ? 'item-cancelado' : ''}" data-venda="${v.id}">
+      <div class="miniatura avatar">🛒</div>
+      <div class="item-info">
+        <div class="item-nome">${esc(nomeVenda(v))}</div>
+        <div class="item-sub item-sub-quebra">${v.cancelada ? 'CANCELADA · ' : ''}${comData ? `<strong>${esc(quandoFoi(v))}</strong> · ` : ''}Nº ${v.numero}${comData ? '' : ` · ${hora(v.dataHora)}`} · ${esc(nomeForma(v.forma))} · ${esc(resumoItens(v.itens))}</div>
+      </div>
+      <div class="saldo ${v.cancelada ? 'quitado' : 'a-vencer'}">${moedaCentavos(v.total)}</div>
+    </button></li>`;
+
+function renderBusca() {
+  const n = estado.achadas.length;
+  const validas = estado.achadas.filter((v) => !v.cancelada);
+  $('#vendas-formas').innerHTML = '';
+  $('#vazio-vendas').hidden = true;
+  const resumo = $('#vendas-busca-resumo');
+  resumo.hidden = false;
+  resumo.innerHTML = n
+    ? `<strong>${n} ${n === 1 ? 'venda encontrada' : 'vendas encontradas'}</strong>${validas.length ? ` · a última em ${esc(dataCurta(diaDaVenda(validas[0])))}` : ''}`
+    : `<strong>Nenhuma venda encontrada</strong> com “${esc(estado.busca)}”.`;
+  $('#lista-vendas').innerHTML = estado.achadas.slice(0, 200).map((v) => itemVenda(v, true)).join('')
+    + (n > 200 ? `<li class="descricao">… e mais ${n - 200}. Digite mais letras para achar mais rápido.</li>` : '');
+}
+
 function render() {
+  const buscando = !!estado.busca;
+  $('#vendas-busca-resumo').hidden = !buscando;
+  document.querySelector('#tela-vendas .topo-extra').hidden = buscando;
+  if (buscando) { renderBusca(); return; }
   const hoje = hojeISO();
   $('#vendas-dia').value = estado.dia;
   $('#dia-seguinte').disabled = estado.dia >= hoje;
@@ -61,15 +107,7 @@ function render() {
   $('#vendas-formas').innerHTML = Object.entries(r.porForma)
     .map(([f, v]) => `<span class="etiqueta">${esc(nomeForma(f))}: <strong>${moedaCentavos(v)}</strong></span>`).join('');
   $('#vazio-vendas').hidden = estado.vendas.length > 0;
-  $('#lista-vendas').innerHTML = estado.vendas.map((v) => `
-    <li><button class="item ${v.cancelada ? 'item-cancelado' : ''}" data-venda="${v.id}">
-      <div class="miniatura avatar">🛒</div>
-      <div class="item-info">
-        <div class="item-nome">${esc(nomeVenda(v))}</div>
-        <div class="item-sub item-sub-quebra">${v.cancelada ? 'CANCELADA · ' : ''}Nº ${v.numero} · ${hora(v.dataHora)} · ${esc(nomeForma(v.forma))} · ${esc(resumoItens(v.itens))}</div>
-      </div>
-      <div class="saldo ${v.cancelada ? 'quitado' : 'a-vencer'}">${moedaCentavos(v.total)}</div>
-    </button></li>`).join('');
+  $('#lista-vendas').innerHTML = estado.vendas.map((v) => itemVenda(v, false)).join('');
 }
 
 function mudarDia(dias) {
@@ -584,7 +622,7 @@ $('#form-venda').addEventListener('submit', async (e) => {
 let vendaAberta = null;
 
 function abrirDetalhe(id) {
-  const v = estado.vendas.find((x) => x.id === id);
+  const v = estado.vendas.find((x) => x.id === id) || estado.achadas.find((x) => x.id === id);
   if (!v) return;
   vendaAberta = v;
   $('#venda-detalhe-titulo').textContent = nomeVenda(v);
@@ -660,12 +698,20 @@ $('#vendas-dia').addEventListener('change', (e) => {
   estado.dia = e.target.value > hojeISO() ? hojeISO() : e.target.value;
   carregar();
 });
+$('#busca-vendas').addEventListener('input', async (e) => {
+  const texto = e.target.value.trim();
+  estado.busca = texto.length >= 2 ? texto : '';
+  if (estado.busca) await buscarVendas();
+  render();
+});
 $('#dia-anterior').addEventListener('click', () => mudarDia(-1));
 $('#dia-seguinte').addEventListener('click', () => mudarDia(1));
 
 // Ao abrir a tela Vender, já deixa os dados da Nova venda prontos.
 document.addEventListener('tela-aberta', (e) => { if (e.detail === 'vendas') { carregar(); carregarBase(); } });
-document.addEventListener('dados-mudaram', () => { fotos.clear(); esquecerBase(); carregar(); corrigirNumeros(); });
+document.addEventListener('dados-mudaram', () => { fotos.clear(); esquecerBase(); todasVendas = null; carregar(); corrigirNumeros(); });
+// Venda nova, editada ou cancelada (aqui ou vinda da nuvem): a busca relê as vendas.
+db.aoMudar((mudancas) => { if (mudancas.some((m) => m.loja === 'vendas')) todasVendas = null; });
 // Botão "Vender" na ficha do produto.
 document.addEventListener('vender-produto', async (e) => {
   document.dispatchEvent(new CustomEvent('mostrar-tela', { detail: 'vendas' }));
