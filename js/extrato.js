@@ -34,6 +34,11 @@ function compras(itens) {
   return [...grupos.values()];
 }
 
+// Data curta: "10/11"; se for de outro ano, "10/11/25".
+const diaCurto = (iso, hoje) => (iso.slice(0, 4) === hoje.slice(0, 4) ? dia(iso).slice(0, 5) : dia(iso));
+// "1x Creatina, 2x Whey" -> "Creatina, 2x Whey" (o 1x não precisa aparecer).
+const semUmX = (t) => t.replace(/(^|, )1x /g, '$1');
+
 export function textoExtrato(cliente, lancamentos, hoje) {
   const { itens, anterior } = periodoAtual(lancamentos);
   const lista = compras(itens);
@@ -43,16 +48,15 @@ export function textoExtrato(cliente, lancamentos, hoje) {
   const saldo = Math.max(0, totalCompras - totalPago);
   const nome = primeiroNome(cliente.nome);
 
-  const linhas = ['*Felipão Suplementos* 💪', `Olá${nome ? `, ${nome}` : ''}! Segue o resumo da sua conta:`, ''];
-  linhas.push('🛒 *Compras*');
-  for (const c of lista) linhas.push(`• ${c.data ? `${dia(c.data)} — ` : ''}${c.descricao} — ${reais(c.valor)}`);
-  if (pagamentos.length || anterior < 0) {
-    linhas.push('', '✅ *Pagamentos recebidos*');
-    if (anterior < 0) linhas.push(`• Crédito anterior — ${reais(-anterior)}`);
-    for (const p of pagamentos) linhas.push(`• ${dia(p.data)} — ${p.forma || 'Pagamento'} — ${reais(p.valor)}`);
-  }
-  linhas.push('', `Total das compras: ${reais(totalCompras)}`);
-  if (totalPago > 0) linhas.push(`Pagamentos: ${reais(totalPago)}`);
-  linhas.push(`*Saldo atual: ${reais(saldo)}*`, '', `Atualizado em ${dia(hoje)}.`, 'Qualquer dúvida é só me chamar. Obrigado pela confiança! 🙏');
+  // Compras e pagamentos juntos, na ordem das datas (o que veio sem data fica primeiro).
+  const movimentos = [
+    ...lista.map((c) => ({ data: c.data, texto: `${c.data ? `${diaCurto(c.data, hoje)} · ` : ''}${semUmX(c.descricao)} · ${reais(c.valor)}` })),
+    ...pagamentos.map((p) => ({ data: p.data, texto: `${diaCurto(p.data, hoje)} · Pagamento · −${reais(p.valor)}` })),
+  ].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+
+  const linhas = ['*Felipão Suplementos*', `Olá${nome ? `, ${nome}` : ''}! Resumo da sua conta:`, ''];
+  if (anterior < 0) linhas.push(`Crédito anterior · −${reais(-anterior)}`);
+  for (const m of movimentos) linhas.push(m.texto);
+  linhas.push('', `*Saldo: ${reais(saldo)}*`, 'Qualquer dúvida, é só me chamar! 🙏');
   return linhas.join('\n');
 }
