@@ -521,6 +521,22 @@
   </dialog>
 
   <!-- Texto da mensagem de cobrança -->
+  <!-- Comprovante da venda para mandar ao cliente -->
+  <dialog id="dlg-comprovante" class="folha folha-baixa">
+    <form id="form-comprovante" method="dialog">
+      <div class="folha-topo">
+        <h2>🧾 Comprovante da venda</h2>
+        <button type="button" class="btn-icone btn-fechar" data-fechar aria-label="Fechar">✕</button>
+      </div>
+      <p class="descricao">Confira a mensagem. Se quiser, dá para mudar o texto antes de enviar.</p>
+      <textarea id="comprovante-texto" rows="14" class="extrato-texto"></textarea>
+      <div class="folha-acoes">
+        <button type="button" id="comprovante-copiar" class="btn">📋 Copiar</button>
+        <button type="submit" class="btn btn-primario">💬 Enviar no WhatsApp</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Extrato da conta para mandar ao cliente -->
   <dialog id="dlg-extrato" class="folha folha-baixa">
     <form id="form-extrato" method="dialog">

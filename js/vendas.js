@@ -5,6 +5,8 @@ import {
   avisar, confirmarComMotivo, controlaEstoque, abrirAoLado, marcarSelecionado,
 } from './comum.js';
 import { situacaoCliente, dividirParcelas, somarMeses } from './fiado.js';
+import { textoComprovante } from './comprovante.js';
+import { linkCobranca } from './lembrete.js';
 import { calcularVenda, calcularTroco, FORMAS_PAGAMENTO, nomeForma, resumirVendas, textoLucro } from './venda-calc.js';
 
 const estado = {
@@ -648,14 +650,43 @@ function abrirDetalhe(id) {
     ${v.observacao ? `<p class="descricao">${esc(v.observacao)}</p>` : ''}
     ${v.cancelada
     ? `<p class="erros">Cancelada em ${dataCurta(v.cancelada.em.slice(0, 10))}${v.cancelada.motivo ? ` — ${esc(v.cancelada.motivo)}` : ''}. ${v.semEstoque ? (v.forma === 'fiado' ? 'O fiado foi cancelado.' : '') : `Os produtos voltaram ao estoque${v.forma === 'fiado' ? ' e o fiado foi cancelado' : ''}.`}</p>`
-    : `<button class="btn btn-primario btn-largo" id="btn-editar-venda">✏️ Editar venda</button>
+    : `<button class="btn btn-primario btn-largo" id="btn-comprovante">🧾 Enviar comprovante ao cliente</button>
+      <button class="btn btn-largo" id="btn-editar-venda">✏️ Editar venda</button>
       <button class="btn btn-perigo-claro btn-largo" id="btn-cancelar-venda">Cancelar esta venda</button>`}
   `;
   abrirAoLado($('#dlg-venda-detalhe'));
   marcarSelecionado('#lista-vendas', v.id);
 }
 
+// Cliente da venda (para o WhatsApp e o "Olá"): o do fiado ou quem tem o mesmo nome.
+async function clienteDaVenda(v) {
+  const { clientes } = await carregarBase();
+  const achado = clientes.find((c) => c.cliente.id === v.clienteId)
+    || clientes.find((c) => chaveNome(c.cliente.nome) === chaveNome(v.clienteNome || v.nome || ''));
+  return achado?.cliente || null;
+}
+
+let comprovanteCliente = null;
+async function abrirComprovante(v) {
+  comprovanteCliente = await clienteDaVenda(v);
+  $('#comprovante-texto').value = textoComprovante(v, comprovanteCliente?.nome || v.clienteNome || '');
+  $('#dlg-comprovante').showModal();
+}
+$('#form-comprovante').addEventListener('submit', () => {
+  window.open(linkCobranca(comprovanteCliente || {}, $('#comprovante-texto').value), '_blank', 'noopener');
+});
+$('#comprovante-copiar').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#comprovante-texto').value);
+    avisar('Comprovante copiado');
+  } catch {
+    $('#comprovante-texto').select();
+    avisar('Não consegui copiar sozinho: toque e segure no texto para copiar');
+  }
+});
+
 $('#venda-detalhe').addEventListener('click', async (e) => {
+  if (e.target.closest('#btn-comprovante')) { await abrirComprovante(vendaAberta); return; }
   if (e.target.closest('#btn-editar-venda')) {
     $('#dlg-venda-detalhe').close();
     await abrirNovaVenda(null, vendaAberta);
