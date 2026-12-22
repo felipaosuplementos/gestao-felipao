@@ -125,14 +125,15 @@ function render() {
   $('#vazio-clientes').hidden = estado.itens.length > 0;
   const lista = visiveis();
   $('#contagem-clientes').textContent = estado.itens.length ? `${lista.length} ${lista.length === 1 ? 'cliente' : 'clientes'}` : '';
-  $('#lista-clientes').innerHTML = lista.map(({ cliente: c, situacao: s }) => `
-    <li><button class="item" data-id="${c.id}">
-      <div class="miniatura avatar">${iniciaisCliente(c.nome)}</div>
+  // Celular: nome e valor em cima, situação embaixo. Computador (tabela): cliente · situação · valor.
+  $('#lista-clientes').innerHTML = (lista.length ? '<li class="lista-cabecalho" aria-hidden="true"><span class="c-nome">Cliente</span><span class="c-situacao">Situação</span><span class="c-valor">Valor</span></li>' : '')
+    + lista.map(({ cliente: c, situacao: s }) => `
+    <li><button class="item item-linha item-cliente" data-id="${c.id}">
       <div class="item-info">
         <div class="item-nome">${esc(c.nome)}</div>
-        <div class="item-sub item-sub-quebra">${esc(linhaSituacao(s, c))}</div>
+        <div class="item-sub c-situacao">${esc(linhaSituacao(s, c))}</div>
       </div>
-      <div class="saldo ${classeSaldo(s)}">${s.saldo ? moedaCentavos(s.saldo) : '✓'}</div>
+      <div class="c-valor saldo ${classeSaldo(s)}">${s.saldo ? moedaCentavos(s.saldo) : '✓'}</div>
     </button></li>`).join('');
   renderAvisoBackup();
   renderCobrancas();

@@ -153,15 +153,18 @@ function render() {
     ? `${lista.length} de ${estado.filtro === 'arquivados' ? estado.produtos.length - todos.length : todos.length} produtos`
     : '';
   $('#btn-copiar-lista').hidden = estado.filtro !== 'sem-foto' || !lista.length;
-  $('#lista').innerHTML = lista.map((p) => `
-    <li><button class="item" data-id="${p.id}">
+  // Computador (tabela): foto · produto · marca e tamanho · custo · preço (· estoque).
+  $('#lista').innerHTML = (lista.length ? `<li class="lista-cabecalho" aria-hidden="true"><span class="c-foto"></span><span class="c-nome">Produto</span><span class="c-marca">Marca e tamanho</span><span class="c-custo">Custo</span><span class="c-preco">Preço</span>${controlaEstoque() ? '<span class="c-qtd">Estoque</span>' : ''}</li>` : '')
+    + lista.map((p) => `
+    <li><button class="item item-produto" data-id="${p.id}">
       ${miniatura(p)}
       <div class="item-info">
         <div class="item-nome">${esc(p.nome)}</div>
-        <div class="item-sub">${esc([p.marca, p.variacao, p.tamanho].filter(Boolean).join(' · ')
+        <div class="item-sub c-marca">${esc([p.marca, p.variacao, p.tamanho].filter(Boolean).join(' · ')
           || (p.cadastroNaVenda ? 'Cadastrado na venda: complete quando puder' : ''))}</div>
-        ${p.preco != null ? `<div class="item-preco">${moeda(p.preco)}</div>`
-    : estado.ultimoPreco?.has(p.id) ? `<div class="item-preco">${moeda(estado.ultimoPreco.get(p.id) / 100)} <small>última venda</small></div>` : ''}
+        <div class="c-custo">${p.custo != null ? moeda(p.custo) : '<span class="sem-valor">—</span>'}</div>
+        ${p.preco != null ? `<div class="item-preco c-preco">${moeda(p.preco)}</div>`
+    : estado.ultimoPreco?.has(p.id) ? `<div class="item-preco c-preco">${moeda(estado.ultimoPreco.get(p.id) / 100)} <small>última venda</small></div>` : '<div class="item-preco c-preco c-preco-vazio"><span class="sem-valor">—</span></div>'}
       </div>
       ${seloQuantidade(p)}
     </button></li>`).join('');

@@ -22,6 +22,11 @@ Tirar o controle da cabeça e da planilha. Sistema simples, rápido de usar no c
 - Botão de exportar/backup em planilha.
 - Começar simples e melhorar com o uso.
 
+## Antes de toda publicação (obrigatório)
+- Rodar `node testes/verificar.mjs` (só dados inventados). Ele faz venda, fiado, pagamento, extrato, comprovante, busca, backup, confere que nada se perde ao recarregar e que não há erro de JavaScript, no celular e no computador. Só publicar se terminar com "Tudo certo".
+- Olhar as fotos em `testes/telas/` (celular e computador) e mostrar antes/depois quando mudar o visual.
+- Subir a versão do cache em `sw.js` a cada mudança.
+
 ## Como trabalhar comigo
 - Antes de cada módulo, mostre o plano em poucas linhas e espere meu ok.
 - Ao terminar, diga como testar em 3 passos.
