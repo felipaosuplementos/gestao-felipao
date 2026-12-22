@@ -1077,3 +1077,117 @@ body.rolou .fab { padding: 16px 20px; border-radius: 50%; min-width: 56px; min-h
   #venda-pagamento { grid-area: pagamento; }
   #form-venda > .folha-acoes { grid-area: acoes; align-self: end; }
 }
+
+/* ===== Listas em linhas (dez/2026) =====
+   Celular: nome e valor na primeira linha, detalhes embaixo, sem ícone repetido.
+   Computador: tabela com cabeçalho e colunas alinhadas (ver bloco min-width: 1024px). */
+.lista-cabecalho { display: none; }
+.item-linha { align-items: flex-start; padding: 12px 14px; gap: 10px; }
+.item-linha .item-info { display: flex; flex-direction: column; gap: 2px; }
+.item-linha .item-nome { font-size: 16px; }
+.item-linha .item-sub {
+  white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--texto); opacity: .8; font-size: 14px; line-height: 1.35;
+}
+.item-meta { font-size: 13px; color: var(--texto-suave); }
+.item-meta span + span::before { content: " · "; }
+.item-venda .c-valor { flex: none; font-weight: 800; font-size: 16px; color: var(--azul-escuro); white-space: nowrap; padding-top: 1px; }
+.item-cliente .c-valor { align-self: center; }
+.item-cliente .item-sub { color: var(--texto-suave); opacity: 1; }
+.c-valor.riscado { text-decoration: line-through; color: var(--texto-suave); }
+.item-nome .etiqueta { font-size: 11px; vertical-align: 2px; margin-left: 4px; }
+.item-produto .c-custo, .item-produto .c-preco-vazio { display: none; }
+.sem-valor { color: var(--texto-suave); font-weight: 400; }
+
+@media (min-width: 1024px) {
+  #lista, #lista-vendas, #lista-clientes {
+    grid-template-columns: minmax(0, 1fr); gap: 0;
+    background: var(--branco); border: 1px solid var(--borda); border-radius: 14px; overflow: hidden;
+  }
+  #lista:empty, #lista-vendas:empty, #lista-clientes:empty { border: 0; }
+  .lista-cabecalho {
+    display: grid; grid-template-columns: var(--colunas); column-gap: 16px; align-items: center;
+    padding: 10px 18px; background: #f6f8fc; border-bottom: 1px solid var(--borda);
+    font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-suave);
+  }
+  #lista .item, #lista-vendas .item, #lista-clientes .item {
+    display: grid; grid-template-columns: var(--colunas); column-gap: 16px; align-items: center;
+    border: 0; border-bottom: 1px solid var(--borda); border-radius: 0; padding: 11px 18px; min-height: 56px;
+  }
+  #lista li:last-child .item, #lista-vendas li:last-child .item, #lista-clientes li:last-child .item { border-bottom: 0; }
+  #lista .item:hover, #lista-vendas .item:hover, #lista-clientes .item:hover { background: #f5f8ff; }
+  #lista .item[aria-current="true"], #lista-vendas .item[aria-current="true"], #lista-clientes .item[aria-current="true"] {
+    border-color: var(--borda); box-shadow: inset 4px 0 0 var(--azul); background: var(--azul-claro);
+  }
+  .item-linha .item-info, .item-produto .item-info, .item-meta { display: contents; }
+  .item-linha .item-sub, .item-produto .item-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+  .lista-cabecalho > *, .item > *, .item-info > *, .item-meta > * { grid-row: 1; min-width: 0; }
+  .item-meta span + span::before { content: none; }
+  .item-meta span { font-size: 14px; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lista-cabecalho .c-valor, .c-valor, .c-custo, .c-preco, .lista-cabecalho .c-custo, .lista-cabecalho .c-preco { text-align: right; justify-self: end; }
+
+  /* Vendas: quando · nº · cliente · produtos · pagamento · valor */
+  #lista-vendas { --colunas: 136px 56px minmax(150px, 1.1fr) minmax(0, 2fr) 140px 120px; }
+  #lista-vendas .c-quando { grid-column: 1; }
+  #lista-vendas .c-numero { grid-column: 2; }
+  #lista-vendas .item-nome, #lista-vendas .c-nome { grid-column: 3; }
+  #lista-vendas .c-produtos { grid-column: 4; }
+  #lista-vendas .c-forma { grid-column: 5; }
+  #lista-vendas .c-valor { grid-column: 6; }
+  #lista-vendas .item-meta .c-quando { color: var(--texto); font-weight: 600; }
+
+  /* Clientes: cliente · situação · valor */
+  #lista-clientes { --colunas: minmax(180px, 1fr) minmax(0, 2fr) 150px; }
+  #lista-clientes .item-nome, #lista-clientes .c-nome { grid-column: 1; }
+  #lista-clientes .c-situacao { grid-column: 2; }
+  #lista-clientes .c-valor { grid-column: 3; }
+
+  /* Produtos: foto · produto · marca e tamanho · custo · preço (· estoque) */
+  #lista { --colunas: 44px minmax(180px, 1.3fr) minmax(0, 1.2fr) 110px 150px; }
+  body:not(.sem-estoque) #lista { --colunas: 44px minmax(180px, 1.3fr) minmax(0, 1.2fr) 110px 150px 80px; }
+  #lista .miniatura, #lista .c-foto { grid-column: 1; width: 44px; height: 44px; font-size: 15px; border-radius: 8px; }
+  #lista .item-nome, #lista .c-nome { grid-column: 2; }
+  #lista .c-marca { grid-column: 3; }
+  #lista .c-custo { grid-column: 4; display: block; font-size: 15px; }
+  #lista .c-preco { grid-column: 5; display: block; margin: 0; }
+  #lista .qtd, #lista .c-qtd { grid-column: 6; justify-self: end; }
+  #lista .item { padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* Aviso de backup: faixa fina com o botão ao lado (não empurra a tela para baixo) */
+.aviso:has(> .btn) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; font-size: 14px; line-height: 1.35; }
+.aviso:has(> .btn) > br { display: none; }
+.aviso:has(> .btn) > .btn { margin: 0 0 0 auto; padding: 8px 14px; min-height: 40px; font-size: 14px; }
+
+@media (min-width: 1024px) {
+  /* Cabeçalho da tabela de produtos: tudo do mesmo tamanho, sem a altura da foto */
+  .lista-cabecalho > * { font-size: 12px !important; height: auto !important; }
+  /* Topo mais enxuto: abas/data e busca lado a lado */
+  #tela-estoque .topo, #tela-clientes .topo, #tela-vendas .topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  #tela-estoque .topo > .topo-linha, #tela-clientes .topo > .topo-linha, #tela-vendas .topo > .topo-linha { flex: 1 0 100%; }
+  #tela-estoque .topo > *, #tela-clientes .topo > *, #tela-vendas .topo > * { margin-top: 0; margin-bottom: 0; }
+  #tela-estoque .topo .segmento, #tela-clientes .topo .segmento, .topo .filtro-dia { flex: 0 1 420px; }
+  #busca, #busca-clientes, #busca-vendas { flex: 1 1 320px; }
+  /* Números do dia/fiado em cartões claros, fora da faixa azul */
+  #tela-clientes .topo-extra, #tela-vendas .topo-extra { background: transparent; color: var(--texto); box-shadow: none; padding-top: 20px; }
+  #tela-clientes .topo:has(+ .topo-extra), #tela-vendas .topo:has(+ .topo-extra) { box-shadow: 0 2px 8px rgb(11 58 140 / 25%); padding-bottom: 16px; }
+  #tela-clientes .resumo-fiado, #tela-vendas .resumo-fiado { margin-top: 0; gap: 12px; }
+  #tela-clientes .resumo-fiado > div, #tela-vendas .resumo-fiado > div { background: var(--branco); border: 1px solid var(--borda); border-radius: 14px; padding: 12px 16px; }
+  #tela-clientes .resumo-fiado small, #tela-vendas .resumo-fiado small { color: var(--texto-suave); font-size: 13px; }
+  #tela-clientes .resumo-fiado strong, #tela-vendas .resumo-fiado strong { font-size: 22px; color: var(--azul-escuro); }
+  #tela-clientes .topo-extra .chip { background: var(--branco); color: var(--azul-escuro); border-color: var(--borda); }
+  #tela-clientes .topo-extra .chip[aria-pressed="true"] { background: var(--azul); color: var(--branco); border-color: var(--azul); }
+}
+
+/* Computador com a ficha aberta ao lado: tabela de vendas mais estreita (nº e pagamento já estão na ficha) */
+@media (min-width: 1024px) {
+  body.com-ficha #lista-vendas { --colunas: 64px minmax(120px, 1fr) minmax(0, 1.4fr) 116px; }
+  body.com-ficha #lista-vendas .c-numero, body.com-ficha #lista-vendas .c-forma { display: none; }
+  body.com-ficha #lista-vendas .c-quando { grid-column: 1; }
+  body.com-ficha #lista-vendas .item-nome, body.com-ficha #lista-vendas .c-nome { grid-column: 2; }
+  body.com-ficha #lista-vendas .c-produtos { grid-column: 3; }
+  body.com-ficha #lista-vendas .c-valor { grid-column: 4; }
+  body.com-ficha #lista-clientes { --colunas: minmax(140px, 1fr) minmax(0, 1.4fr) 130px; }
+  body.com-ficha #lista { --colunas: 44px minmax(150px, 1.4fr) minmax(0, 1fr) 96px 120px; }
+  body.com-ficha:not(.sem-estoque) #lista { --colunas: 44px minmax(150px, 1.4fr) minmax(0, 1fr) 96px 120px 72px; }
+}

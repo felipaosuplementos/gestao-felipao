@@ -69,15 +69,22 @@ async function buscarVendas() {
     .sort((a, b) => diaDaVenda(b).localeCompare(diaDaVenda(a)) || b.dataHora.localeCompare(a.dataHora));
 }
 
+// Linha da venda. Celular: nome e valor em cima, produtos e detalhes embaixo.
+// Computador (tabela): quando · nº · cliente · produtos · pagamento · valor.
 const itemVenda = (v, comData) => `
-    <li><button class="item ${v.cancelada ? 'item-cancelado' : ''}" data-venda="${v.id}">
-      <div class="miniatura avatar">🛒</div>
+    <li><button class="item item-linha item-venda ${v.cancelada ? 'item-cancelado' : ''}" data-venda="${v.id}">
       <div class="item-info">
-        <div class="item-nome">${esc(nomeVenda(v))}</div>
-        <div class="item-sub item-sub-quebra">${v.cancelada ? 'CANCELADA · ' : ''}${comData ? `<strong>${esc(quandoFoi(v))}</strong> · ` : ''}Nº ${v.numero}${comData ? '' : ` · ${hora(v.dataHora)}`} · ${esc(nomeForma(v.forma))} · ${esc(resumoItens(v.itens))}</div>
+        <div class="item-nome">${esc(nomeVenda(v))}${v.cancelada ? ' <span class="etiqueta etiqueta-perigo">Cancelada</span>' : ''}</div>
+        <div class="item-sub c-produtos">${esc(resumoItens(v.itens))}</div>
+        <div class="item-meta">
+          <span class="c-quando">${esc(comData ? quandoFoi(v) : hora(v.dataHora))}</span>
+          <span class="c-numero">Nº ${v.numero}</span>
+          <span class="c-forma">${esc(nomeForma(v.forma))}</span>
+        </div>
       </div>
-      <div class="saldo ${v.cancelada ? 'quitado' : 'a-vencer'}">${moedaCentavos(v.total)}</div>
+      <div class="c-valor ${v.cancelada ? 'riscado' : ''}">${moedaCentavos(v.total)}</div>
     </button></li>`;
+const cabecalhoVendas = (comData) => `<li class="lista-cabecalho" aria-hidden="true"><span class="c-quando">${comData ? 'Quando' : 'Hora'}</span><span class="c-numero">Nº</span><span class="c-nome">Cliente</span><span class="c-produtos">Produtos</span><span class="c-forma">Pagamento</span><span class="c-valor">Valor</span></li>`;
 
 function renderBusca() {
   const n = estado.achadas.length;
@@ -89,7 +96,7 @@ function renderBusca() {
   resumo.innerHTML = n
     ? `<strong>${n} ${n === 1 ? 'venda encontrada' : 'vendas encontradas'}</strong>${validas.length ? ` · a última em ${esc(dataCurta(diaDaVenda(validas[0])))}` : ''}`
     : `<strong>Nenhuma venda encontrada</strong> com “${esc(estado.busca)}”.`;
-  $('#lista-vendas').innerHTML = estado.achadas.slice(0, 200).map((v) => itemVenda(v, true)).join('')
+  $('#lista-vendas').innerHTML = (n ? cabecalhoVendas(true) : '') + estado.achadas.slice(0, 200).map((v) => itemVenda(v, true)).join('')
     + (n > 200 ? `<li class="descricao">… e mais ${n - 200}. Digite mais letras para achar mais rápido.</li>` : '');
 }
 
@@ -109,7 +116,7 @@ function render() {
   $('#vendas-formas').innerHTML = Object.entries(r.porForma)
     .map(([f, v]) => `<span class="etiqueta">${esc(nomeForma(f))}: <strong>${moedaCentavos(v)}</strong></span>`).join('');
   $('#vazio-vendas').hidden = estado.vendas.length > 0;
-  $('#lista-vendas').innerHTML = estado.vendas.map((v) => itemVenda(v, false)).join('');
+  $('#lista-vendas').innerHTML = (estado.vendas.length ? cabecalhoVendas(false) : '') + estado.vendas.map((v) => itemVenda(v, false)).join('');
 }
 
 function mudarDia(dias) {
