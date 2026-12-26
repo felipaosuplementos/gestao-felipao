@@ -150,6 +150,17 @@ await aba('vendas'); await pg.click('#lista-vendas .item >> nth=0'); await pg.wa
 ok('Computador: ficha ao lado com linha marcada', (await pg.locator('#lista-vendas .item[aria-current="true"]').count()) === 1);
 await pg.screenshot({ path: path.join(telas, 'computador-vendas-ficha.png') });
 
+// Modo escuro (quando o iPhone/computador está no modo escuro)
+await fechar('#dlg-venda-detalhe');
+await pg.emulateMedia({ colorScheme: 'dark' });
+for (const [nome, vp] of [['celular', { width: 390, height: 844 }], ['computador', { width: 1440, height: 900 }]]) {
+  await pg.setViewportSize(vp); await pg.waitForTimeout(300);
+  for (const t of ['inicio', 'estoque', 'vendas', 'clientes', 'tarefas']) { await aba(t); await pg.screenshot({ path: path.join(telas, `escuro-${nome}-${t}.png`) }); }
+}
+ok('Modo escuro liga sozinho', (await pg.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(244, 247, 252)');
+await pg.emulateMedia({ colorScheme: 'light' });
+ok('Modo claro continua igual', (await pg.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(244, 247, 252)');
+
 ok('Sem erros de JavaScript', erros.length === 0, erros.join(' | '));
 await b.close(); servidor.close();
 console.log(falhas ? `\n❌ ${falhas} problema(s). NÃO publicar.` : '\n✅ Tudo certo. Pode publicar.');
