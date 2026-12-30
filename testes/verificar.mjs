@@ -60,6 +60,18 @@ await pg.setInputFiles('#input-planilha', csv); await pg.waitForSelector('#dlg-i
 await pg.click('#importar-confirmar'); await pg.waitForTimeout(700);
 ok('Importar planilha de produtos', (await contar()).produtos === 4);
 
+// Entrada de pedido: soma ao estoque e avisa se a mesma planilha for lançada de novo
+const csvEntrada = path.join(telas, 'entrada-teste.csv');
+fs.writeFileSync(csvEntrada, 'codigo;nome;custo;entrada\nt-1;Whey Teste;100,00;3\n');
+for (let vez = 1; vez <= 2; vez++) {
+  await pg.setInputFiles('#input-planilha', csvEntrada); await pg.waitForSelector('#dlg-importar[open]');
+  const previa = await pg.locator('#importar-conteudo').innerText();
+  if (vez === 2) ok('Aviso de planilha já lançada', /já foi lançada/.test(previa));
+  await pg.click('#importar-confirmar'); await pg.waitForTimeout(500);
+}
+const qtdWhey = await pg.evaluate(async () => (await (await import('./js/db.js')).listarProdutos()).find((p) => p.codigo === 't-1').quantidade);
+ok('Entrada soma ao estoque (3 + 3 = 6)', qtdWhey === 6, qtdWhey);
+
 for (const t of ['inicio', 'estoque', 'vendas', 'clientes', 'tarefas']) { await aba(t); ok(`Tela ${t} abre`, await pg.locator(`#tela-${t}`).isVisible()); }
 
 await aba('estoque'); await pg.fill('#busca', 'creatina'); await pg.waitForTimeout(300);

@@ -47,6 +47,8 @@ const COLUNAS = {
   custo: ['custo', 'preco de custo', 'valor de custo'],
   preco: ['preco', 'preco de venda', 'valor', 'valor de venda'],
   quantidade: ['quantidade', 'qtd', 'qtde', 'estoque', 'quantidade em estoque'],
+  // Quanto chegou (pedido do fornecedor): SOMA ao estoque que já existe.
+  entrada: ['entrada', 'chegou', 'quantidade recebida', 'qtd recebida', 'recebido'],
   estoqueMinimo: ['estoque minimo', 'estoque_minimo', 'minimo', 'avisar com'],
 };
 
@@ -111,6 +113,7 @@ export function linhasParaProdutos(linhas) {
       preco: lerNumero(pegar('preco')),
       quantidade,
       estoqueMinimo: lerInteiro(pegar('estoqueMinimo')),
+      entrada: lerInteiro(pegar('entrada')),
       quantidadePelaSituacao,
     });
   });
