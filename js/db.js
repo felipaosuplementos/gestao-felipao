@@ -205,13 +205,13 @@ export async function salvarVarios(itens, motivo) {
   const produtos = tx.objectStore('produtos');
   const movimentos = tx.objectStore('movimentos');
   const dataHora = agora();
-  for (const { produto, anterior } of itens) {
+  for (const { produto, anterior, tipo = 'importacao' } of itens) {
     const salvar = { ...produto, atualizadoEm: dataHora };
     if (!anterior) salvar.criadoEm = dataHora;
     const qtdAntes = anterior ? anterior.quantidade : null;
     if (salvar.quantidade != null && qtdAntes !== salvar.quantidade) {
       const base = anterior || { ...salvar, quantidade: null };
-      movimentos.put(montarMovimento(base, salvar.quantidade, 'importacao', motivo, dataHora));
+      movimentos.put(montarMovimento(base, salvar.quantidade, anterior ? tipo : 'cadastro', motivo, dataHora));
     }
     produtos.put(salvar);
   }

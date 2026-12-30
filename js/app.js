@@ -461,24 +461,31 @@ async function prepararImportacao(texto, origem) {
   for (const item of itens) {
     const anterior = (item.codigo && porCodigo.get(item.codigo)) || porChave.get(chaveProduto(item));
     if (!anterior) {
-      const { quantidadePelaSituacao, ...dados } = item;
-      novos.push({ produto: { ...dados, id: db.novoId(), codigo: item.codigo || `p-${db.novoId().slice(0, 8)}`, arquivado: false }, anterior: null });
+      const { quantidadePelaSituacao, entrada, ...dados } = item;
+      if (entrada) dados.quantidade = (dados.quantidade ?? 0) + entrada;
+      novos.push({ produto: { ...dados, id: db.novoId(), codigo: item.codigo || `p-${db.novoId().slice(0, 8)}`, arquivado: false }, anterior: null, entrada });
       continue;
     }
     // Só atualiza o que veio preenchido na planilha; campo vazio não apaga nada.
     const produto = { ...anterior };
     const mudou = [];
     for (const [campo, valor] of Object.entries(item)) {
-      if (valor === '' || valor == null || campo === 'quantidadePelaSituacao') continue;
+      if (valor === '' || valor == null || campo === 'quantidadePelaSituacao' || campo === 'entrada') continue;
       if (campo === 'quantidade' && item.quantidadePelaSituacao) continue;
       if (produto[campo] !== valor) { produto[campo] = valor; mudou.push(campo); }
     }
-    if (mudou.length) atualizados.push({ produto, anterior, mudou });
+    // Entrada de pedido: soma ao que já está no estoque agora (não substitui).
+    if (item.entrada) { produto.quantidade = (produto.quantidade ?? 0) + item.entrada; mudou.push('entrada'); }
+    if (mudou.length) atualizados.push({ produto, anterior, mudou, entrada: item.entrada });
     else iguais++;
   }
   importacaoPendente = { itens: [...novos, ...atualizados], origem };
+  // A mesma planilha de entrada lançada de novo somaria o estoque duas vezes: avisa antes.
+  const temEntrada = itens.some((i) => i.entrada);
+  const jaLancada = temEntrada && (await db.listarMovimentos()).find((m) => m.tipo === 'entrada' && m.motivo === `Importado de ${origem}`);
 
   const nomesCampo = { nome: 'nome', marca: 'marca', categoria: 'categoria', variacao: 'sabor', tamanho: 'tamanho', descricao: 'descrição', custo: 'custo', preco: 'preço', quantidade: 'quantidade', estoqueMinimo: 'aviso', codigo: 'código' };
+  const textoEntrada = (x) => (x.entrada ? ` · <strong>+${x.entrada} no estoque</strong> (fica ${x.produto.quantidade})` : '');
   $('#importar-conteudo').innerHTML = `
     <p>Arquivo: <strong>${esc(origem)}</strong></p>
     <div class="resumo-importacao">
@@ -486,10 +493,11 @@ async function prepararImportacao(texto, origem) {
       <div><strong>${atualizados.length}</strong><small>atualizados</small></div>
       <div><strong>${iguais}</strong><small>sem mudança</small></div>
     </div>
-    <p class="descricao">Nada será apagado. Campos vazios na planilha não mudam o que já está cadastrado.</p>
+    <p class="descricao">Nada será apagado. Campos vazios na planilha não mudam o que já está cadastrado.${temEntrada ? ' A coluna "entrada" <strong>soma</strong> ao estoque que já existe.' : ''}</p>
+    ${jaLancada ? `<div class="erros"><strong>Atenção: esta planilha já foi lançada em ${esc(dataHora(jaLancada.dataHora))}.</strong> Importar de novo soma as quantidades outra vez.</div>` : ''}
     ${erros.length ? `<div class="erros">${erros.map(esc).join('<br>')}</div>` : ''}
-    ${atualizados.length ? `<h3>Vão mudar</h3><ul class="previa">${atualizados.slice(0, 50).map((a) => `<li>${esc(a.produto.nome)} <small>(${a.mudou.map((c) => nomesCampo[c] || c).join(', ')})</small></li>`).join('')}</ul>` : ''}
-    ${novos.length ? `<h3>Novos</h3><ul class="previa">${novos.slice(0, 200).map((n) => `<li>${esc(n.produto.nome)} <small>${esc([n.produto.marca, n.produto.variacao || n.produto.tamanho].filter(Boolean).join(' · '))}</small></li>`).join('')}${novos.length > 200 ? `<li>… e mais ${novos.length - 200}</li>` : ''}</ul>` : ''}
+    ${atualizados.length ? `<h3>Vão mudar</h3><ul class="previa">${atualizados.slice(0, 50).map((a) => `<li>${esc([a.produto.nome, a.produto.variacao].filter(Boolean).join(' · '))} <small>(${a.mudou.filter((c) => c !== 'entrada').map((c) => nomesCampo[c] || c).join(', ')})${textoEntrada(a)}</small></li>`).join('')}</ul>` : ''}
+    ${novos.length ? `<h3>Novos</h3><ul class="previa">${novos.slice(0, 200).map((n) => `<li>${esc(n.produto.nome)} <small>${esc([n.produto.marca, n.produto.variacao || n.produto.tamanho].filter(Boolean).join(' · '))}${textoEntrada(n)}</small></li>`).join('')}${novos.length > 200 ? `<li>… e mais ${novos.length - 200}</li>` : ''}</ul>` : ''}
   `;
   $('#importar-confirmar').disabled = importacaoPendente.itens.length === 0;
   $('#importar-confirmar').textContent = importacaoPendente.itens.length ? `Importar ${importacaoPendente.itens.length} produtos` : 'Nada para importar';
@@ -500,7 +508,7 @@ async function prepararImportacao(texto, origem) {
 $('#importar-confirmar').addEventListener('click', async () => {
   if (!importacaoPendente?.itens.length) return;
   const n = importacaoPendente.itens.length;
-  await db.salvarVarios(importacaoPendente.itens.map(({ produto, anterior }) => ({ produto, anterior })), `Importado de ${importacaoPendente.origem}`);
+  await db.salvarVarios(importacaoPendente.itens.map(({ produto, anterior, entrada }) => ({ produto, anterior, tipo: entrada ? 'entrada' : 'importacao' })), `Importado de ${importacaoPendente.origem}`);
   importacaoPendente = null;
   $('#dlg-importar').close();
   avisar(`${n} produtos importados`);
