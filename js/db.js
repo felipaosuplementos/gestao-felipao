@@ -218,6 +218,26 @@ export async function salvarVarios(itens, motivo) {
   await concluir(tx);
 }
 
+// Recomeça a contagem do estoque: todas as quantidades voltam para "a conferir".
+// Cada produto ganha um registro no histórico com a quantidade que tinha (dá para conferir depois).
+export const MOTIVO_RECOMECO = 'Contagem do estoque recomeçada';
+export async function recomecarContagem() {
+  const db = await abrir();
+  const tx = escrever(db, ['produtos', 'movimentos']);
+  const produtos = tx.objectStore('produtos');
+  const movimentos = tx.objectStore('movimentos');
+  const dataHora = agora();
+  let n = 0;
+  for (const p of await pedido(produtos.getAll())) {
+    if (p.quantidade == null) continue;
+    movimentos.put(montarMovimento(p, null, 'correcao', MOTIVO_RECOMECO, dataHora));
+    produtos.put({ ...p, quantidade: null, atualizadoEm: dataHora });
+    n++;
+  }
+  await concluir(tx);
+  return n;
+}
+
 export async function salvarFoto(produtoId, blob) {
   const db = await abrir();
   const tx = escrever(db, 'fotos');

@@ -72,6 +72,16 @@ for (let vez = 1; vez <= 2; vez++) {
 const qtdWhey = await pg.evaluate(async () => (await (await import('./js/db.js')).listarProdutos()).find((p) => p.codigo === 't-1').quantidade);
 ok('Entrada soma ao estoque (3 + 3 = 6)', qtdWhey === 6, qtdWhey);
 
+// Recomeçar a contagem: tudo vira "a conferir"; o mesmo pedido pode entrar de novo sem aviso
+await pg.click('.btn-abrir-menu >> nth=0'); await pg.waitForTimeout(300);
+await pg.click('.menu-cuidado summary'); await pg.click('#menu-recomecar-estoque'); await pg.click('#confirmar-sim'); await pg.waitForTimeout(800);
+const qtdZerada = await pg.evaluate(async () => (await (await import('./js/db.js')).listarProdutos()).find((p) => p.codigo === 't-1').quantidade);
+ok('Recomeçar contagem deixa "a conferir"', qtdZerada == null, qtdZerada);
+await pg.setInputFiles('#input-planilha', csvEntrada); await pg.waitForSelector('#dlg-importar[open]');
+ok('Depois de recomeçar, sem aviso de repetida', !/já foi lançada/.test(await pg.locator('#importar-conteudo').innerText()));
+await pg.click('#importar-confirmar'); await pg.waitForTimeout(500);
+ok('Pedido conta a partir do zero (3)', (await pg.evaluate(async () => (await (await import('./js/db.js')).listarProdutos()).find((p) => p.codigo === 't-1').quantidade)) === 3);
+
 for (const t of ['inicio', 'estoque', 'vendas', 'clientes', 'tarefas']) { await aba(t); ok(`Tela ${t} abre`, await pg.locator(`#tela-${t}`).isVisible()); }
 
 await aba('estoque'); await pg.fill('#busca', 'creatina'); await pg.waitForTimeout(300);
