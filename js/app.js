@@ -482,7 +482,9 @@ async function prepararImportacao(texto, origem) {
   importacaoPendente = { itens: [...novos, ...atualizados], origem };
   // A mesma planilha de entrada lançada de novo somaria o estoque duas vezes: avisa antes.
   const temEntrada = itens.some((i) => i.entrada);
-  const jaLancada = temEntrada && (await db.listarMovimentos()).find((m) => m.tipo === 'entrada' && m.motivo === `Importado de ${origem}`);
+  const movs = temEntrada ? await db.listarMovimentos() : [];
+  const recomeco = movs.filter((m) => m.motivo === db.MOTIVO_RECOMECO).map((m) => m.dataHora).sort().pop() || '';
+  const jaLancada = movs.find((m) => m.tipo === 'entrada' && m.motivo === `Importado de ${origem}` && m.dataHora > recomeco);
 
   const nomesCampo = { nome: 'nome', marca: 'marca', categoria: 'categoria', variacao: 'sabor', tamanho: 'tamanho', descricao: 'descrição', custo: 'custo', preco: 'preço', quantidade: 'quantidade', estoqueMinimo: 'aviso', codigo: 'código' };
   const textoEntrada = (x) => (x.entrada ? ` · <strong>+${x.entrada} no estoque</strong> (fica ${x.produto.quantidade})` : '');
@@ -639,6 +641,19 @@ document.querySelectorAll('dialog').forEach((dlg) => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
+$('#menu-recomecar-estoque').addEventListener('click', async () => {
+  const ok = await confirmar(
+    'Recomeçar a contagem do estoque?',
+    'Todas as quantidades voltam para "a conferir" e a contagem recomeça a partir dos próximos pedidos. Produtos, preços, custos e vendas não mudam. Antes, o sistema baixa uma planilha com as quantidades de agora.',
+    'Recomeçar', true,
+  );
+  if (!ok) return;
+  await exportarProdutos();
+  const n = await db.recomecarContagem();
+  await carregar();
+  avisar(`Contagem recomeçada: ${n} produtos ficaram "a conferir". Agora importe a planilha do pedido.`);
+});
+
 $('#menu-controlar-estoque').addEventListener('click', async () => {
   const ligar = !controlaEstoque();
   const ok = await confirmar(
