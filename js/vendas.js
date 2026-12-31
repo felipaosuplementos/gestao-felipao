@@ -136,7 +136,7 @@ const venda = {
   carrinho: [], // { produtoId, codigo, nome, variacao, detalhe, quantidade, precoUnit, custoUnit, estoque, sugestao }
   ultimos: new Map(), // produtoId -> custo e preço da última venda dele (para sugerir)
   forma: 'pix',
-  freteQuem: 'cliente', // quem paga o frete: 'cliente' (soma no total) ou 'eu' (sai do lucro)
+  freteQuem: 'eu', // quem paga o frete: 'cliente' (soma no total) ou 'eu' (sai do lucro)
   editando: null, // venda já feita que está sendo editada
   pronto: false, // produtos e clientes já carregados
 };
@@ -175,7 +175,7 @@ async function abrirNovaVenda(produtoId = null, existente = null) {
   // Abre a janela primeiro (sem esperar os dados) para responder ao toque na hora.
   venda.carrinho = [];
   venda.forma = 'pix';
-  venda.freteQuem = 'cliente';
+  venda.freteQuem = 'eu'; // padrão: Felipão paga o frete
   venda.editando = existente;
   const form = $('#form-venda');
   form.reset();
