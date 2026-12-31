@@ -96,6 +96,10 @@ ok('Custo do cadastro na venda', (await pg.inputValue('#venda-carrinho [data-cus
 if (!(await pg.inputValue('#venda-carrinho [data-preco]'))) await pg.fill('#venda-carrinho [data-preco]', '150');
 await pg.waitForTimeout(200);
 ok('Lucro da venda', /50,00/.test(await pg.locator('#venda-lucro').innerText()), await pg.locator('#venda-lucro').innerText());
+// Frete: por padrão o Felipão paga (não soma no total, sai do lucro)
+await pg.fill('#form-venda [name=frete]', '20'); await pg.waitForTimeout(200);
+ok('Frete: "Eu pago" já vem marcado', (await pg.locator('#venda-frete-quem [data-frete="eu"]').getAttribute('aria-pressed')) === 'true');
+ok('Frete pago por mim: lucro 30,00', /30,00/.test(await pg.locator('#venda-lucro').innerText()), await pg.locator('#venda-lucro').innerText());
 await pg.click('#venda-finalizar'); await pg.waitForTimeout(800);
 ok('Venda Pix registrada', (await pg.locator('#lista-vendas .item').count()) === 1);
 
