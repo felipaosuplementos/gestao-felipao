@@ -1253,3 +1253,9 @@ body.rolou .fab { padding: 16px 20px; border-radius: 50%; min-width: 56px; min-h
 .pc-abas button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--azul-escuro); font-weight: 700; font-size: 14px; cursor: pointer; }
 .pc-abas button[aria-pressed="true"] { background: var(--branco); color: var(--azul); box-shadow: 0 1px 3px rgb(11 58 140 / 15%); }
 button.pc-ver-tudo { display: block; width: 100%; padding: 6px 0 0; border: 0; background: none; text-align: left; cursor: pointer; }
+
+/* Mais vendidos: marca/tamanho embaixo do nome; toque abre a ficha do produto */
+.vendido-detalhe { display: block; font-size: 13px; color: var(--texto-suave); }
+.vendidos-lista li.vendido-abre { cursor: pointer; border-radius: 10px; }
+.vendidos-lista li.vendido-abre:active { background: var(--azul-claro); }
+@media (hover: hover) { .vendidos-lista li.vendido-abre:hover { background: var(--fundo); } }
