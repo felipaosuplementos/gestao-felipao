@@ -187,6 +187,9 @@ function renderAvisoBackup() {
 
 let produtoAberto = null;
 
+// Outras telas (ex.: mais vendidos do Painel) pedem para abrir a ficha de um produto.
+document.addEventListener('abrir-produto', (e) => abrirProduto(e.detail));
+
 async function abrirProduto(id) {
   const p = await db.buscarProduto(id);
   if (!p) return;

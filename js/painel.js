@@ -31,10 +31,10 @@ let escopoTop = 'mes';  // mais vendidos: 'mes' (o mês escolhido) ou 'geral' (d
 // ---------- Carregar ----------
 
 async function carregar() {
-  const [vendas, clientes, lancamentos, tarefas] = await Promise.all([
-    db.listarVendas(), db.listarClientes(), db.listarLancamentos(), db.listarTarefas(),
+  const [vendas, clientes, lancamentos, tarefas, produtos] = await Promise.all([
+    db.listarVendas(), db.listarClientes(), db.listarLancamentos(), db.listarTarefas(), db.listarProdutos(),
   ]);
-  base = { vendas: vendas.filter((v) => !v.cancelada), clientes, lancamentos, tarefas };
+  base = { vendas: vendas.filter((v) => !v.cancelada), clientes, lancamentos, tarefas, produtos: new Map(produtos.map((p) => [p.id, p])) };
   calcular();
 }
 
@@ -43,7 +43,10 @@ function somarProdutos(vendas) {
   const produtos = new Map();
   for (const v of vendas) {
     for (const i of v.itens) {
-      const p = produtos.get(i.produtoId) || { nome: `${i.nome}${i.variacao ? ` ${i.variacao}` : ''}`, qtd: 0, valor: 0, lucro: 0, semCusto: false };
+      const cad = base.produtos.get(i.produtoId);
+      // Marca e tamanho do cadastro, para saber qual é ("Creatina" → "Dux · 300 g").
+      const detalhe = cad ? [cad.marca, cad.tamanho].filter(Boolean).join(' · ') : '';
+      const p = produtos.get(i.produtoId) || { id: cad ? cad.id : null, nome: `${i.nome}${i.variacao ? ` ${i.variacao}` : ''}`, detalhe, qtd: 0, valor: 0, lucro: 0, semCusto: false };
       p.qtd += i.quantidade;
       p.valor += i.quantidade * i.precoUnit;
       if (i.custoUnit == null) p.semCusto = true;
@@ -227,7 +230,7 @@ function render() {
           <span class="ranking-info">
             <span class="ranking-linha"><span class="ranking-nome">${esc(p.nome)}</span><span class="ranking-valor">${moedaCentavos(p.valor)}</span></span>
             <span class="ranking-barra"><span style="width:${Math.round((p.qtd / maiorQtd) * 100)}%"></span></span>
-            <span class="ranking-qtd">${p.qtd} ${p.qtd === 1 ? 'unidade' : 'unidades'}</span>
+            <span class="ranking-qtd">${p.detalhe ? `${esc(p.detalhe)} · ` : ''}${p.qtd} ${p.qtd === 1 ? 'unidade' : 'unidades'}</span>
           </span>
         </li>`).join('')}</ol>
       <button type="button" class="pc-ver-tudo" data-ir="mais-vendidos">Ver todos os ${d.vendidosTop.length} produtos vendidos e o total ›</button>`
@@ -357,16 +360,27 @@ function renderListaVendidos() {
     <span><small>Lucro${semCusto ? '*' : ''}</small><strong>${lista.every((p) => p.semCusto && !p.lucro) ? 'sem custo' : moedaCentavos(soma('lucro'))}</strong></span>`;
   $('#vendidos-ordem').querySelectorAll('[data-ordem]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ordem === ordemLista)));
   $('#vendidos-lista').innerHTML = lista.map((p, i) => `
-    <li>
+    <li${p.id ? ` data-produto="${esc(p.id)}" role="button" tabindex="0" class="vendido-abre"` : ''}>
       <span class="ranking-pos">${i + 1}</span>
       <span class="vendido-info">
         <span class="vendido-nome">${esc(p.nome)}</span>
+        ${p.detalhe ? `<span class="vendido-detalhe">${esc(p.detalhe)}</span>` : ''}
         <span class="vendido-sub">${p.qtd} ${p.qtd === 1 ? 'unidade' : 'unidades'} · lucro ${p.semCusto && !p.lucro ? '—' : moedaCentavos(p.lucro)}${p.semCusto && p.lucro ? '*' : ''}</span>
       </span>
       <span class="vendido-valor">${moedaCentavos(p.valor)}</span>
+      ${p.id ? '<span class="pc-seta" aria-hidden="true">›</span>' : ''}
     </li>`).join('');
   $('#vendidos-nota').textContent = `Soma dos produtos vendidos ${escopoTop === 'geral' ? 'desde o começo' : 'no mês'} (sem descontos e frete), sem as vendas canceladas.${semCusto ? ' * Algumas vendas estão sem custo, então o lucro real é menor.' : ''}`;
 }
+
+// Tocar num produto da lista abre a ficha dele (por cima da lista).
+const abrirVendido = (e) => {
+  const li = e.target.closest('[data-produto]');
+  if (!li || (e.type === 'keydown' && e.key !== 'Enter')) return;
+  document.dispatchEvent(new CustomEvent('abrir-produto', { detail: li.dataset.produto }));
+};
+$('#vendidos-lista').addEventListener('click', abrirVendido);
+$('#vendidos-lista').addEventListener('keydown', abrirVendido);
 
 $('#vendidos-ordem').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ordem]');

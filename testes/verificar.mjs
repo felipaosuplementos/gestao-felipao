@@ -155,6 +155,11 @@ ok('Painel: seta › desligada no mês atual', await pg.locator('[data-mes-nav="
 await pg.click('[data-top="geral"]'); await pg.waitForTimeout(200);
 ok('Painel: mais vendidos geral', /desde o começo/.test(await pg.locator('[aria-label="Mais vendidos"]').innerText()));
 await pg.click('[data-top="mes"]');
+await pg.click('[data-ir="mais-vendidos"]'); await pg.waitForTimeout(300);
+ok('Mais vendidos mostra marca e tamanho', /Marca B · 300 g/.test(await pg.locator('#vendidos-lista').innerText()), await pg.locator('#vendidos-lista').innerText());
+await pg.click('#vendidos-lista [data-produto] >> nth=0'); await pg.waitForTimeout(400);
+ok('Tocar no produto abre a ficha', /Creatina Teste/.test(await pg.locator('#dlg-produto').innerText()) && await pg.locator('#produto-conteudo').isVisible());
+await fechar('#dlg-produto'); await fechar('#dlg-mais-vendidos');
 
 // Nenhum dado se perde ao fechar e abrir de novo
 const antes = await contar();
