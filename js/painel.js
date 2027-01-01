@@ -23,45 +23,25 @@ const compacto = (c) => {
 };
 
 let dados = null;
+// Guardado na memória entre um cálculo e outro (trocar de mês não lê o banco de novo).
+let base = null;        // { vendas (sem canceladas), clientes, lancamentos, tarefas }
+let mesesAtras = 0;     // 0 = mês atual; 1 = mês passado; ...
+let escopoTop = 'mes';  // mais vendidos: 'mes' (o mês escolhido) ou 'geral' (desde o começo)
 
 // ---------- Carregar ----------
 
 async function carregar() {
-  const hoje = hojeISO();
-  const [a, m, d] = hoje.split('-').map(Number);
-  const mes = m - 1;
-  const inicioMes = isoDe(a, mes, 1);
-  const inicio6 = isoDe(new Date(a, mes - 5, 1).getFullYear(), new Date(a, mes - 5, 1).getMonth(), 1);
-  const ant = new Date(a, mes - 1, 1);
-  const inicioAnt = isoDe(ant.getFullYear(), ant.getMonth(), 1);
-  // Mesmo período do mês passado (dia 1 até o dia de hoje, ou o fim dele se for mais curto).
-  const fimAnt = isoDe(ant.getFullYear(), ant.getMonth(), Math.min(d, diasNoMes(ant.getFullYear(), ant.getMonth())));
-
-  const [vendas6, clientes, lancamentos, tarefas] = await Promise.all([
-    db.listarVendas(inicio6, hoje), db.listarClientes(), db.listarLancamentos(), db.listarTarefas(),
+  const [vendas, clientes, lancamentos, tarefas] = await Promise.all([
+    db.listarVendas(), db.listarClientes(), db.listarLancamentos(), db.listarTarefas(),
   ]);
-  const validas = vendas6.filter((v) => !v.cancelada);
-  const doMes = validas.filter((v) => v.dia >= inicioMes);
+  base = { vendas: vendas.filter((v) => !v.cancelada), clientes, lancamentos, tarefas };
+  calcular();
+}
 
-  // Fiado: saldo de cada cliente e cobranças marcadas até hoje.
-  const porCliente = new Map();
-  for (const l of lancamentos) (porCliente.get(l.clienteId) || porCliente.set(l.clienteId, []).get(l.clienteId)).push(l);
-  const situacoes = clientes.filter((c) => !c.arquivado).map((c) => ({ c, s: situacaoCliente(porCliente.get(c.id) || [], hoje) }));
-  const cobrancasHoje = situacoes.filter(({ c, s }) => c.lembrete && c.lembrete.data <= hoje && s.saldo > 0).length;
-
-  // Entrou no caixa: vendas pagas na hora + pagamentos de fiado recebidos no mês.
-  const recebidoFiado = lancamentos
-    .filter((l) => l.tipo === 'pagamento' && !l.cancelado && l.data >= inicioMes && l.data <= hoje)
-    .reduce((s, l) => s + l.valor, 0);
-  const vendidoNaHora = doMes.filter((v) => v.forma !== 'fiado').reduce((s, v) => s + v.total, 0);
-
-  // Tarefas para hoje (inclui as atrasadas), na mesma ordem da aba Tarefas.
-  const pendentes = tarefas.filter((t) => !t.feita && t.data <= hoje)
-    .sort((x, y) => `${x.data}T${x.hora || '99:99'}`.localeCompare(`${y.data}T${y.hora || '99:99'}`));
-
-  // Mais vendidos do mês: por quantidade; no empate, por valor.
+// Soma os produtos vendidos (por quantidade; no empate, por valor).
+function somarProdutos(vendas) {
   const produtos = new Map();
-  for (const v of doMes) {
+  for (const v of vendas) {
     for (const i of v.itens) {
       const p = produtos.get(i.produtoId) || { nome: `${i.nome}${i.variacao ? ` ${i.variacao}` : ''}`, qtd: 0, valor: 0, lucro: 0, semCusto: false };
       p.qtd += i.quantidade;
@@ -71,37 +51,85 @@ async function carregar() {
       produtos.set(i.produtoId, p);
     }
   }
+  return [...produtos.values()];
+}
 
-  // Gráfico 1: um valor por dia do mês até hoje. Gráfico 2: um por mês (6 meses).
+function calcular() {
+  const { vendas: validas, clientes, lancamentos, tarefas } = base;
+  const hoje = hojeISO();
+  const [a, m, d] = hoje.split('-').map(Number);
+  const mesHoje = m - 1;
+
+  // Mês escolhido nas setas (não passa do mês atual nem volta antes da primeira venda).
+  const primeira = validas.reduce((min, v) => (v.dia < min ? v.dia : min), hoje);
+  const [pa, pm] = primeira.split('-').map(Number);
+  const maxAtras = Math.max(0, (a - pa) * 12 + (mesHoje - (pm - 1)));
+  mesesAtras = Math.min(Math.max(0, mesesAtras), maxAtras);
+  const ref = new Date(a, mesHoje - mesesAtras, 1);
+  const ano = ref.getFullYear();
+  const mes = ref.getMonth();
+  const atual = mesesAtras === 0;
+  const ultimoDia = atual ? d : diasNoMes(ano, mes);
+  const inicioMes = isoDe(ano, mes, 1);
+  const fimMes = isoDe(ano, mes, ultimoDia);
+  const doMes = validas.filter((v) => v.dia >= inicioMes && v.dia <= fimMes);
+
+  // Comparação: mês atual contra o mesmo período do mês anterior; mês fechado contra o mês anterior inteiro.
+  const ant = new Date(ano, mes - 1, 1);
+  const inicioAnt = isoDe(ant.getFullYear(), ant.getMonth(), 1);
+  const fimAnt = isoDe(ant.getFullYear(), ant.getMonth(), Math.min(ultimoDia, diasNoMes(ant.getFullYear(), ant.getMonth())));
+
+  // Fiado: saldo de cada cliente e cobranças marcadas até hoje.
+  const porCliente = new Map();
+  for (const l of lancamentos) (porCliente.get(l.clienteId) || porCliente.set(l.clienteId, []).get(l.clienteId)).push(l);
+  const situacoes = clientes.filter((c) => !c.arquivado).map((c) => ({ c, s: situacaoCliente(porCliente.get(c.id) || [], hoje) }));
+  const cobrancasHoje = situacoes.filter(({ c, s }) => c.lembrete && c.lembrete.data <= hoje && s.saldo > 0).length;
+
+  // Entrou no caixa: vendas pagas na hora + pagamentos de fiado recebidos no mês.
+  const recebidoFiado = lancamentos
+    .filter((l) => l.tipo === 'pagamento' && !l.cancelado && l.data >= inicioMes && l.data <= fimMes)
+    .reduce((s, l) => s + l.valor, 0);
+  const vendidoNaHora = doMes.filter((v) => v.forma !== 'fiado').reduce((s, v) => s + v.total, 0);
+
+  // Tarefas para hoje (inclui as atrasadas), na mesma ordem da aba Tarefas.
+  const pendentes = tarefas.filter((t) => !t.feita && t.data <= hoje)
+    .sort((x, y) => `${x.data}T${x.hora || '99:99'}`.localeCompare(`${y.data}T${y.hora || '99:99'}`));
+
+  // Gráfico 1: um valor por dia do mês escolhido. Gráfico 2: um por mês (6 meses até hoje).
   const porDia = [];
-  for (let dia = 1; dia <= d; dia++) {
-    const r = resumirVendas(doMes.filter((v) => v.dia === isoDe(a, mes, dia)));
-    porDia.push({ rotulo: String(dia), titulo: `Dia ${dia}`, ...r, destaque: dia === d });
+  for (let dia = 1; dia <= ultimoDia; dia++) {
+    const r = resumirVendas(doMes.filter((v) => v.dia === isoDe(ano, mes, dia)));
+    porDia.push({ rotulo: String(dia), titulo: `Dia ${dia}`, ...r, destaque: atual && dia === d });
   }
   const porMes = [];
   for (let k = 5; k >= 0; k--) {
-    const ref = new Date(a, mes - k, 1);
-    const prefixo = `${ref.getFullYear()}-${z(ref.getMonth() + 1)}`;
+    const r6 = new Date(a, mesHoje - k, 1);
+    const prefixo = `${r6.getFullYear()}-${z(r6.getMonth() + 1)}`;
     const r = resumirVendas(validas.filter((v) => v.dia.startsWith(prefixo)));
-    const nome = MESES[ref.getMonth()];
-    porMes.push({ ano: ref.getFullYear(), mes: ref.getMonth(), rotulo: nome.slice(0, 3), titulo: `${nome[0].toUpperCase()}${nome.slice(1)}${k === 0 ? ' (até hoje)' : ''}`, ...r, destaque: k === 0 });
+    const nome = MESES[r6.getMonth()];
+    porMes.push({ ano: r6.getFullYear(), mes: r6.getMonth(), rotulo: nome.slice(0, 3), titulo: `${nome[0].toUpperCase()}${nome.slice(1)}${k === 0 ? ' (até hoje)' : ''}`, ...r, destaque: k === 0 });
   }
 
+  const mesNome = ano === a ? MESES[mes] : `${MESES[mes]} de ${ano}`;
+  const vendidosMes = somarProdutos(doMes);
+  const vendidosTop = escopoTop === 'geral' ? somarProdutos(validas) : vendidosMes;
   dados = {
-    mesNome: MESES[mes],
+    atual,
+    podeVoltar: mesesAtras < maxAtras,
+    mesNome,
     mesAntNome: MESES[ant.getMonth()],
     hoje: resumirVendas(validas.filter((v) => v.dia === hoje)),
     mes: resumirVendas(doMes),
     mesAnt: resumirVendas(validas.filter((v) => v.dia >= inicioAnt && v.dia <= fimAnt)),
-    semCusto: doMes.some((v) => v.itensSemCusto),
     caixa: vendidoNaHora + recebidoFiado,
     receber: situacoes.reduce((s, x) => s + x.s.saldo, 0),
     vencido: situacoes.reduce((s, x) => s + x.s.vencido, 0),
     cobrancasHoje,
     pendentes,
     amanha: tarefas.filter((t) => !t.feita && t.data === dataAtalho('+1')).length,
-    vendidosMes: [...produtos.values()],
-    maisVendidos: [...produtos.values()].sort((x, y) => y.qtd - x.qtd || y.valor - x.valor).slice(0, 5),
+    vendidosTop,
+    tituloTop: escopoTop === 'geral' ? 'desde o começo' : mesNome,
+    maisVendidos: [...vendidosTop].sort((x, y) => y.qtd - x.qtd || y.valor - x.valor).slice(0, 5),
     porDia,
     porMes,
   };
@@ -111,12 +139,13 @@ async function carregar() {
 // ---------- Blocos ----------
 
 function variacao() {
-  const { mes, mesAnt, mesAntNome } = dados;
-  if (!mesAnt.total) return mes.total ? `<span class="pc-delta">Sem vendas no mesmo período de ${mesAntNome}</span>` : '';
+  const { mes, mesAnt, mesAntNome, atual } = dados;
+  const alvo = atual ? `o mesmo período de ${mesAntNome}` : mesAntNome;
+  if (!mesAnt.total) return mes.total ? `<span class="pc-delta">Sem vendas em ${alvo}</span>` : '';
   const pct = Math.round(((mes.total - mesAnt.total) / mesAnt.total) * 100);
-  if (pct === 0) return `<span class="pc-delta">= igual ao mesmo período de ${mesAntNome}</span>`;
+  if (pct === 0) return `<span class="pc-delta">= igual a ${alvo}</span>`;
   return `<span class="pc-delta ${pct > 0 ? 'sobe' : 'desce'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span>
-    <span class="pc-delta-texto">em relação ao mesmo período de ${mesAntNome}</span>`;
+    <span class="pc-delta-texto">em relação a ${alvo}</span>`;
 }
 
 // Cabeçalho de cada cartão: ícone, título e (se leva a outra tela) a setinha.
@@ -143,8 +172,13 @@ function render() {
       </span>
     </button>
 
-    <button class="pc" data-ir="vendas" style="grid-area:mes">
-      ${cabecalho('🗓️', `Este mês · ${d.mesNome}`)}
+    <section class="pc" aria-label="Balanço do mês" style="grid-area:mes">
+      <span class="pc-cabeca"><span class="pc-icone" aria-hidden="true">🗓️</span>
+        <span class="pc-titulo">${d.atual ? `Este mês · ${d.mesNome}` : d.mesNome}</span>
+        <span class="pc-mes-nav">
+          <button type="button" class="btn-icone" data-mes-nav="1" aria-label="Mês anterior" ${d.podeVoltar ? '' : 'disabled'}>‹</button>
+          <button type="button" class="btn-icone" data-mes-nav="-1" aria-label="Próximo mês" ${d.atual ? 'disabled' : ''}>›</button>
+        </span></span>
       <span class="pc-numeros">
         <span><small>Vendido</small><strong>${moedaCentavos(d.mes.total)}</strong></span>
         <span><small>Lucro</small><strong>${textoLucro(d.mes, moedaCentavos)}</strong></span>
@@ -153,7 +187,8 @@ function render() {
       </span>
       ${variacao() ? `<span class="pc-rodape">${variacao()}</span>` : ''}
       ${d.mes.semCusto && d.mes.comLucro ? `<span class="pc-nota">* ${d.mes.semCusto} ${d.mes.semCusto === 1 ? 'venda está' : 'vendas estão'} sem custo; o lucro delas não entra na conta</span>` : ''}
-    </button>
+      ${d.atual ? '' : '<button type="button" class="btn btn-suave pc-voltar-mes" data-mes-nav="hoje">Voltar para o mês atual</button>'}
+    </section>
 
     <section class="pc" aria-label="Vendas por dia" style="grid-area:dias">
       ${cabecalho('📊', `Vendas por dia · ${d.mesNome}`, false)}
@@ -180,8 +215,12 @@ function render() {
     : `<span class="pc-medio pc-ok">Tudo feito ✓</span>${d.amanha ? `<span class="pc-nota">${d.amanha} para amanhã</span>` : ''}`}
     </button>
 
-    <${d.maisVendidos.length ? 'button' : 'section'} class="pc" ${d.maisVendidos.length ? 'data-ir="mais-vendidos"' : ''} aria-label="Mais vendidos do mês" style="grid-area:top">
-      ${cabecalho('🏆', `Mais vendidos · ${d.mesNome}`, d.maisVendidos.length > 0)}
+    <section class="pc" aria-label="Mais vendidos" style="grid-area:top">
+      ${cabecalho('🏆', `Mais vendidos · ${d.tituloTop}`, false)}
+      <span class="pc-abas" role="group" aria-label="Período dos mais vendidos">
+        <button type="button" data-top="mes" aria-pressed="${escopoTop === 'mes'}">Do mês</button>
+        <button type="button" data-top="geral" aria-pressed="${escopoTop === 'geral'}">Geral</button>
+      </span>
       ${d.maisVendidos.length ? `<ol class="pc-ranking">${d.maisVendidos.map((p, i) => `
         <li>
           <span class="ranking-pos">${i + 1}</span>
@@ -191,9 +230,9 @@ function render() {
             <span class="ranking-qtd">${p.qtd} ${p.qtd === 1 ? 'unidade' : 'unidades'}</span>
           </span>
         </li>`).join('')}</ol>
-      <span class="pc-ver-tudo">Ver todos os ${d.vendidosMes.length} produtos vendidos e o total ›</span>`
-    : '<span class="pc-nota">Nenhuma venda este mês ainda.</span>'}
-    </${d.maisVendidos.length ? 'button' : 'section'}>
+      <button type="button" class="pc-ver-tudo" data-ir="mais-vendidos">Ver todos os ${d.vendidosTop.length} produtos vendidos e o total ›</button>`
+    : `<span class="pc-nota">Nenhuma venda ${escopoTop === 'geral' ? 'ainda' : 'neste mês'}.</span>`}
+    </section>
 
     <section class="pc" aria-label="Últimos 6 meses" style="grid-area:meses">
       ${cabecalho('📈', 'Últimos 6 meses', false)}
@@ -307,10 +346,10 @@ const ORDENS = {
 let ordemLista = 'qtd';
 
 function renderListaVendidos() {
-  const lista = [...dados.vendidosMes].sort(ORDENS[ordemLista]);
+  const lista = [...dados.vendidosTop].sort(ORDENS[ordemLista]);
   const soma = (campo) => lista.reduce((s, p) => s + p[campo], 0);
   const semCusto = lista.some((p) => p.semCusto);
-  $('#vendidos-titulo').textContent = `🏆 Vendidos em ${dados.mesNome}`;
+  $('#vendidos-titulo').textContent = escopoTop === 'geral' ? '🏆 Vendidos desde o começo' : `🏆 Vendidos em ${dados.mesNome}`;
   $('#vendidos-total').innerHTML = `
     <span><small>Produtos</small><strong>${lista.length}</strong></span>
     <span><small>Unidades</small><strong>${soma('qtd')}</strong></span>
@@ -326,7 +365,7 @@ function renderListaVendidos() {
       </span>
       <span class="vendido-valor">${moedaCentavos(p.valor)}</span>
     </li>`).join('');
-  $('#vendidos-nota').textContent = `Soma dos produtos vendidos no mês (sem descontos e frete), sem as vendas canceladas.${semCusto ? ' * Algumas vendas estão sem custo, então o lucro real é menor.' : ''}`;
+  $('#vendidos-nota').textContent = `Soma dos produtos vendidos ${escopoTop === 'geral' ? 'desde o começo' : 'no mês'} (sem descontos e frete), sem as vendas canceladas.${semCusto ? ' * Algumas vendas estão sem custo, então o lucro real é menor.' : ''}`;
 }
 
 $('#vendidos-ordem').addEventListener('click', (e) => {
@@ -337,6 +376,10 @@ $('#vendidos-ordem').addEventListener('click', (e) => {
 });
 
 $('#painel').addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-mes-nav]');
+  if (nav) { mesesAtras = nav.dataset.mesNav === 'hoje' ? 0 : mesesAtras + Number(nav.dataset.mesNav); calcular(); return; }
+  const top = e.target.closest('[data-top]');
+  if (top) { escopoTop = top.dataset.top; calcular(); return; }
   const bloco = e.target.closest('[data-ir]');
   if (!bloco) return;
   if (bloco.dataset.ir === 'mais-vendidos') { renderListaVendidos(); $('#dlg-mais-vendidos').showModal(); return; }

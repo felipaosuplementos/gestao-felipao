@@ -151,6 +151,10 @@ ok('Tarefa criada', /Tarefa teste/.test(await pg.locator('#tela-tarefas').innerT
 
 await aba('inicio');
 ok('Painel: vendido hoje R$ 200,00', /R\$\s?200,00/.test(await pg.locator('#painel').innerText()));
+ok('Painel: seta › desligada no mês atual', await pg.locator('[data-mes-nav="-1"]').isDisabled());
+await pg.click('[data-top="geral"]'); await pg.waitForTimeout(200);
+ok('Painel: mais vendidos geral', /desde o começo/.test(await pg.locator('[aria-label="Mais vendidos"]').innerText()));
+await pg.click('[data-top="mes"]');
 
 // Nenhum dado se perde ao fechar e abrir de novo
 const antes = await contar();
